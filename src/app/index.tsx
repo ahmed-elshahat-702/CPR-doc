@@ -103,6 +103,31 @@ function StartView() {
             ltr
           />
         </View>
+
+        <View style={styles.linkRow}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={strings.start.historyLink}
+            onPress={() => {
+              triggerTapHaptic();
+              router.push('/history');
+            }}
+            style={({ pressed }) => [styles.linkButton, pressed && styles.pressed]}
+          >
+            <Text style={styles.linkButtonText}>{strings.start.historyLink}</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={strings.start.settingsLink}
+            onPress={() => {
+              triggerTapHaptic();
+              router.push('/settings');
+            }}
+            style={({ pressed }) => [styles.linkButton, pressed && styles.pressed]}
+          >
+            <Text style={styles.linkButtonText}>{strings.start.settingsLink}</Text>
+          </Pressable>
+        </View>
       </View>
     </SafeAreaView>
   );
@@ -310,6 +335,26 @@ const styles = StyleSheet.create({
   ltrValue: {
     writingDirection: 'ltr',
     fontVariant: ['tabular-nums'],
+  },
+  linkRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  linkButton: {
+    flex: 1,
+    minHeight: 60,
+    borderRadius: radius.button,
+    backgroundColor: colors.button,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  linkButtonText: {
+    color: colors.text,
+    fontFamily: fontNames.bold,
+    fontSize: 18,
+    textAlign: 'center',
   },
   resumeFooter: {
     marginTop: 'auto',

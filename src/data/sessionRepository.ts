@@ -172,6 +172,57 @@ async function loadSession(db: Database, session: SessionRecord): Promise<Loaded
   };
 }
 
+export async function loadSessionById(
+  db: Database,
+  sessionId: string
+): Promise<LoadedSession | null> {
+  const session = await db.getFirstAsync<SessionRow>(
+    `SELECT id, startedAt, endedAt, outcome, protocolVersion, appVersion, clockBackwardsAt
+     FROM sessions
+     WHERE id = ?`,
+    [sessionId]
+  );
+
+  if (!session) {
+    return null;
+  }
+
+  return loadSession(db, session);
+}
+
+/** Ended sessions, newest first, for the history screen. */
+export async function listEndedSessions(db: Database): Promise<SessionRecord[]> {
+  return db.getAllAsync<SessionRow>(
+    `SELECT id, startedAt, endedAt, outcome, protocolVersion, appVersion, clockBackwardsAt
+     FROM sessions
+     WHERE endedAt IS NOT NULL
+     ORDER BY endedAt DESC, rowid DESC`,
+    []
+  );
+}
+
+/** Deletes an ended session and its events. Active sessions cannot be deleted. */
+export async function deleteSession(db: Database, sessionId: string): Promise<boolean> {
+  let deleted = false;
+
+  await db.withTransactionAsync(async () => {
+    const session = await db.getFirstAsync<{ endedAt: number | null }>(
+      'SELECT endedAt FROM sessions WHERE id = ?',
+      [sessionId]
+    );
+
+    if (!session || session.endedAt === null) {
+      return;
+    }
+
+    await db.runAsync('DELETE FROM events WHERE sessionId = ?', [sessionId]);
+    await db.runAsync('DELETE FROM sessions WHERE id = ?', [sessionId]);
+    deleted = true;
+  });
+
+  return deleted;
+}
+
 export async function restoreActiveSession(db: Database): Promise<LoadedSession | null> {
   const session = await db.getFirstAsync<SessionRow>(
     `SELECT id, startedAt, endedAt, outcome, protocolVersion, appVersion, clockBackwardsAt

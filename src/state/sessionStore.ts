@@ -31,6 +31,7 @@ type SessionStore = {
   initError: string | null;
   db: Database | null;
   activeSession: LoadedSession | null;
+  lastEndedSessionId: string | null;
   isStarting: boolean;
   startError: string | null;
   isSavingEvent: boolean;
@@ -47,6 +48,7 @@ type SessionStore = {
   undoLastEvent: () => Promise<boolean>;
   endSession: (outcome: Outcome) => Promise<boolean>;
   flagClockBackwards: (at: number) => Promise<boolean>;
+  clearLastEndedSessionId: () => void;
   clearStartError: () => void;
   clearActionError: () => void;
 };
@@ -75,7 +77,7 @@ export const useSessionStore = create<SessionStore>((set, get) => {
       await saveEvents(db, events);
 
       if (options.clearActiveAfter) {
-        set({ activeSession: null });
+        set({ activeSession: null, lastEndedSessionId: activeSession.session.id });
       } else {
         const latest = get().activeSession;
         if (latest && latest.session.id === activeSession.session.id) {
@@ -115,6 +117,7 @@ export const useSessionStore = create<SessionStore>((set, get) => {
     initError: null,
     db: null,
     activeSession: null,
+    lastEndedSessionId: null,
     isStarting: false,
     startError: null,
     isSavingEvent: false,
@@ -131,7 +134,7 @@ export const useSessionStore = create<SessionStore>((set, get) => {
         const db = await openAppDatabase();
         await useSettingsStore.getState().load(db);
         const activeSession = await restoreActiveSession(db);
-        set({ db, activeSession, status: 'ready' });
+        set({ db, activeSession, lastEndedSessionId: null, status: 'ready' });
       } catch (error) {
         set({
           status: 'error',
@@ -158,7 +161,7 @@ export const useSessionStore = create<SessionStore>((set, get) => {
           protocolVersion: protocol.version,
           appVersion: Constants.expoConfig?.version ?? 'unknown',
         });
-        set({ activeSession: created });
+        set({ activeSession: created, lastEndedSessionId: null });
         return true;
       } catch (error) {
         set({
@@ -302,6 +305,7 @@ export const useSessionStore = create<SessionStore>((set, get) => {
       }
     },
 
+    clearLastEndedSessionId: () => set({ lastEndedSessionId: null }),
     clearStartError: () => set({ startError: null }),
     clearActionError: () => set({ actionError: null }),
   };

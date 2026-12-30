@@ -24,7 +24,10 @@ import { initializeDatabase, type Database } from './migrations';
 import {
   appendEvent,
   appendEvents,
+  deleteSession,
   flagSessionClockBackwards,
+  listEndedSessions,
+  loadSessionById,
   restoreActiveSession,
   startSession,
   type StartSessionInput,
@@ -542,6 +545,134 @@ describe('sessionRepository', () => {
 
     const restored = await restoreActiveSession(db);
     expect(restored?.storedEvents[1].payload).toEqual({ energyJ: 150 });
+  });
+});
+
+describe('session history queries and deletion', () => {
+  let raw: DatabaseSync;
+  let db: Database;
+
+  beforeEach(async () => {
+    const opened = openTestDatabase();
+    raw = opened.raw;
+    db = opened.db;
+    await initializeDatabase(db);
+  });
+
+  afterEach(() => {
+    raw.close();
+  });
+
+  it('lists ended sessions newest first and excludes active sessions', async () => {
+    await startSession(db, {
+      ...sessionInput,
+      id: 'old-session',
+      startEventId: 'start-old',
+      startedAt: 1_000,
+    });
+    await appendEvent(db, {
+      id: 'end-old',
+      sessionId: 'old-session',
+      type: 'END',
+      at: 10_000,
+      payload: { outcome: 'ROSC' },
+      seq: 2,
+    });
+    await startSession(db, {
+      ...sessionInput,
+      id: 'new-session',
+      startEventId: 'start-new',
+      startedAt: 20_000,
+    });
+    await appendEvent(db, {
+      id: 'end-new',
+      sessionId: 'new-session',
+      type: 'END',
+      at: 35_000,
+      payload: { outcome: 'STOPPED' },
+      seq: 2,
+    });
+    await startSession(db, {
+      ...sessionInput,
+      id: 'active-session',
+      startEventId: 'start-active',
+      startedAt: 40_000,
+    });
+
+    const sessions = await listEndedSessions(db);
+
+    expect(sessions.map((session) => session.id)).toEqual(['new-session', 'old-session']);
+    expect(sessions[0]).toMatchObject({
+      endedAt: 35_000,
+      outcome: 'STOPPED',
+      protocolVersion: 'AHA 2025',
+      appVersion: '1.0.0',
+    });
+    expect(sessions[1]).toMatchObject({ endedAt: 10_000, outcome: 'ROSC' });
+  });
+
+  it('loads a session by id with folded events, or null when missing', async () => {
+    await startSession(db, sessionInput);
+    await appendEvent(db, {
+      id: 'event-shock',
+      sessionId: sessionInput.id,
+      type: 'SHOCK',
+      at: 2_000,
+      payload: { energyJ: 200 },
+      seq: 2,
+    });
+    await appendEvent(db, {
+      id: 'event-void',
+      sessionId: sessionInput.id,
+      type: 'VOID',
+      at: 3_000,
+      payload: { targetEventId: 'event-shock' },
+      seq: 3,
+    });
+
+    const active = await loadSessionById(db, sessionInput.id);
+    expect(active?.storedEvents.map((event) => event.type)).toEqual([
+      'START',
+      'SHOCK',
+      'VOID',
+    ]);
+    expect(active?.state.events.map((event) => event.type)).toEqual(['START']);
+    expect(await loadSessionById(db, 'missing-session')).toBeNull();
+  });
+
+  it('deletes an ended session and its events but refuses active or missing sessions', async () => {
+    await startSession(db, sessionInput);
+    await appendEvent(db, {
+      id: 'event-shock',
+      sessionId: sessionInput.id,
+      type: 'SHOCK',
+      at: 2_000,
+      payload: { energyJ: 200 },
+      seq: 2,
+    });
+
+    expect(await deleteSession(db, sessionInput.id)).toBe(false);
+    expect(await loadSessionById(db, sessionInput.id)).not.toBeNull();
+
+    await appendEvent(db, {
+      id: 'event-end',
+      sessionId: sessionInput.id,
+      type: 'END',
+      at: 3_000,
+      payload: { outcome: 'TRANSFERRED' },
+      seq: 3,
+    });
+
+    expect(await deleteSession(db, 'missing-session')).toBe(false);
+    expect(await deleteSession(db, sessionInput.id)).toBe(true);
+    expect(await loadSessionById(db, sessionInput.id)).toBeNull();
+
+    const eventCount = await db.getFirstAsync<{ count: number }>(
+      'SELECT COUNT(*) AS count FROM events WHERE sessionId = ?',
+      [sessionInput.id]
+    );
+    expect(eventCount?.count).toBe(0);
+    expect(await listEndedSessions(db)).toEqual([]);
   });
 });
 

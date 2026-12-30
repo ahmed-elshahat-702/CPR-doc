@@ -56,8 +56,16 @@ type SheetKind = 'rhythm' | 'shock' | 'antiarrhythmic' | 'airway' | 'causes' | '
 
 export default function LiveRoute() {
   const activeSession = useSessionStore((state) => state.activeSession);
+  const lastEndedSessionId = useSessionStore((state) => state.lastEndedSessionId);
 
   if (!activeSession) {
+    if (lastEndedSessionId) {
+      return (
+        <Redirect
+          href={{ pathname: '/report', params: { sessionId: lastEndedSessionId } }}
+        />
+      );
+    }
     return <Redirect href="/" />;
   }
 
@@ -280,7 +288,8 @@ function LiveSessionView({ activeSession }: { activeSession: LoadedSession }) {
   };
 
   const handleEnd = (outcome: Outcome) => {
-    void runSheetAction(() => endSession(outcome));
+    // Saving END clears the active session; LiveRoute then redirects to the report.
+    void endSession(outcome);
   };
 
   const handleGridRosc = () => {

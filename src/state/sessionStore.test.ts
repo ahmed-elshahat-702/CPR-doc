@@ -69,6 +69,7 @@ const emptyStoreState = {
   initError: null,
   db: null,
   activeSession: null,
+  lastEndedSessionId: null,
   isStarting: false,
   startError: null,
   isSavingEvent: false,
@@ -320,7 +321,11 @@ describe('sessionStore', () => {
     expect(await useSessionStore.getState().endSession('TRANSFERRED')).toBe(true);
 
     expect(useSessionStore.getState().activeSession).toBeNull();
+    expect(useSessionStore.getState().lastEndedSessionId).toBe(started.session.id);
     expect(await restoreActiveSession(db)).toBeNull();
+
+    useSessionStore.getState().clearLastEndedSessionId();
+    expect(useSessionStore.getState().lastEndedSessionId).toBeNull();
 
     const row = await db.getFirstAsync<{ endedAt: number | null; outcome: string | null }>(
       'SELECT endedAt, outcome FROM sessions WHERE id = ?',

@@ -8,6 +8,18 @@ export function formatClockTime(timestamp: number): string {
   return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
 }
 
+/** Local day and month, for example 30/12. */
+export function formatShortDate(timestamp: number): string {
+  const date = new Date(timestamp);
+  return `${pad2(date.getDate())}/${pad2(date.getMonth() + 1)}`;
+}
+
+/** Local date and time, for example 30/12/2026 14:05. */
+export function formatDateTime(timestamp: number): string {
+  const date = new Date(timestamp);
+  return `${pad2(date.getDate())}/${pad2(date.getMonth() + 1)}/${date.getFullYear()} ${formatClockTime(timestamp)}`;
+}
+
 /** Elapsed seconds as MM:SS, or HH:MM:SS from one hour onward. */
 export function formatDuration(totalSeconds: number): string {
   const safeSeconds = Math.max(0, Math.floor(totalSeconds));
