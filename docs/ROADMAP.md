@@ -15,7 +15,7 @@ Exit: all clinical table rows tested.
 
 ## Phase 2 — Core session
 - [x] T2.1 SQLite repository and restore
-- [ ] T2.2 Start screen
+- [x] T2.2 Start screen
 - [ ] T2.3 Live screen: total, cycle, adrenaline
 - [ ] T2.4 Rhythm, shock, undo, end
 Exit: full session survives killing the app.

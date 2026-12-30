@@ -8,6 +8,7 @@ describe('protocol', () => {
 
   it('matches compression and cycle values', () => {
     expect(protocol.compressions.ratePerMinute).toEqual({ min: 100, max: 120 });
+    expect(protocol.metronome.defaultRatePerMinute).toBe(110);
     expect(protocol.compressions.depthCm).toEqual({ min: 5 });
     expect(protocol.compressions.fullRecoil).toBe(true);
     expect(protocol.compressions.changeCompressorEverySeconds).toBe(120);

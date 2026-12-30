@@ -19,6 +19,10 @@ export const protocol = {
   rhythm: {
     checkEverySeconds: 120,
   },
+  metronome: {
+    // Default from PRD F9; stays inside compressions.ratePerMinute (100-120).
+    defaultRatePerMinute: 110,
+  },
   ventilation: {
     noAdvancedAirway: {
       compressions: 30,

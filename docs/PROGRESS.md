@@ -7,6 +7,7 @@ Current phase: 2
 - [x] T1.2 Event types, reducer, undo — typed append-only events, pure `applyEvent`/`reduceEvents`, `VOID` undo of the last active event (never START/END), 8 reducer tests added.
 - [x] T1.3 Timer and reminder selectors with tests — pure elapsed/cycle/adrenaline timers, counts, compression mode, adrenaline and antiarrhythmic reminders; all 7 reminder table rows, boundaries 2:59/3:00/5:00/5:01, rhythm switching and undo covered (18 new tests).
 - [x] T2.1 SQLite repository and restore — `expo-sqlite` v58, schema v1 (`sessions`, `events`) via `PRAGMA user_version`, atomic `startSession`/`appendEvent` (END stores outcome), append-only events with a blocking UPDATE trigger, restore of the latest active session with raw log and folded state; 10 tests using Node's built-in SQLite, including persistence after reopening the database file.
+- [x] T2.2 Start screen — Arabic RTL start screen (`app/index.tsx`) with large `ابدأ CPR` button, patient/protocol/metronome card, loading and error states; one-tap start saves the session + `START` event through the store then opens `/live`; on launch the latest active session is restored and the Resume view shows start time, last event and `كمّل الجلسة`; Zustand store with duplicate-tap protection; 8 new tests (store, formatting, event labels).
 ## Decisions
 - Adult only, offline, no patient data, Android first.
 - ESLint Flat config via `eslint-config-expo`, Jest via `jest-expo` preset (per current Expo docs).
@@ -19,6 +20,8 @@ Current phase: 2
 - `RHYTHM` events carry shockable/non-shockable rhythm only; `ROSC` is a separate event type per ARCHITECTURE. Undo adds a `VOID` targeting the last active undoable event; START/END cannot be voided and events after END are ignored.
 - Timers are pure selectors computed from event timestamps and `now`: total = `min(now, endedAt) − startedAt`; 2-minute cycle restarts at the latest active `RHYTHM` or `START`; adrenaline window counts from the latest active `EPINEPHRINE`. Reminders return status plus alert kind (`none`/`single`/`repeated`); the UI layer handles sound/vibration cadence.
 - Storage uses `expo-sqlite` with database file `cpr-doc.db` and migrations via `PRAGMA user_version`. Events are append-only at both API and database level (UPDATE trigger), undo writes `VOID` rows, and `END` updates the session row in the same transaction. Restore returns the latest session with `endedAt IS NULL`, all stored events, and the folded `SessionState`. Tests use real SQLite through Node's built-in `node:sqlite` with no extra test dependency.
+- UI session state uses Zustand (`src/state/sessionStore.ts`); the database opens and restores the active session in the root layout while fonts load, and the splash screen stays until both are ready (or an error is shown with retry). A session is only treated as started after SQLite saves it; pressing start twice creates one session.
+- Metronome default 110/min is stored in `protocol.ts` from PRD F9 (inside the 100–120 clinical range); the history link and resume-screen end button are deferred to their roadmap tasks (T3.3 and T2.4) instead of adding dead buttons.
 ## Open questions
 - Who is the clinical reviewer?
 - Does the hospital protocol differ from AHA 2025?

@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useSessionStore } from '@/state/sessionStore';
 import { fontAssets } from '@/ui/fonts';
 import { colors } from '@/ui/theme';
 
@@ -12,14 +13,21 @@ SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts(fontAssets);
+  const status = useSessionStore((state) => state.status);
+  const initialize = useSessionStore((state) => state.initialize);
+  const fontsReady = fontsLoaded || Boolean(fontError);
 
   useEffect(() => {
-    if (fontsLoaded || fontError) {
+    initialize();
+  }, [initialize]);
+
+  useEffect(() => {
+    if (fontsReady && (status === 'ready' || status === 'error')) {
       SplashScreen.hideAsync();
     }
-  }, [fontsLoaded, fontError]);
+  }, [fontsReady, status]);
 
-  if (!fontsLoaded && !fontError) {
+  if (!fontsReady) {
     return null;
   }
 
