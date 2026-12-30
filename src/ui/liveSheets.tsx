@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { protocol } from '../clinical/protocol';
+import { triggerTapHaptic } from '../services/feedback';
 import type {
   AirwayType,
   AntiarrhythmicDrug,
@@ -42,7 +43,10 @@ function SheetButton({
       accessibilityLabel={label}
       accessibilityState={{ disabled, selected }}
       disabled={disabled}
-      onPress={onPress}
+      onPress={() => {
+        triggerTapHaptic();
+        onPress();
+      }}
       style={({ pressed }) => [
         styles.button,
         variant === 'danger' && styles.dangerButton,
@@ -75,6 +79,11 @@ function SheetFrame({
   onCancel,
   children,
 }: SheetFrameProps) {
+  const handleCancelPress = () => {
+    triggerTapHaptic();
+    onCancel();
+  };
+
   return (
     <View style={styles.overlay}>
       <Pressable
@@ -82,7 +91,7 @@ function SheetFrame({
         accessibilityRole="button"
         accessibilityLabel={strings.sheet.close}
         disabled={disabled}
-        onPress={onCancel}
+        onPress={handleCancelPress}
       />
       <View style={styles.overlayContent} pointerEvents="box-none">
         <View style={styles.summaryCard}>
@@ -100,7 +109,7 @@ function SheetFrame({
           accessibilityRole="button"
           accessibilityLabel={strings.sheet.close}
           disabled={disabled}
-          onPress={onCancel}
+          onPress={handleCancelPress}
         />
         <View style={styles.sheet}>
           {children}
@@ -481,7 +490,10 @@ export function CausesScreen({
               accessibilityLabel={cause.label}
               accessibilityState={{ checked, disabled }}
               disabled={disabled}
-              onPress={() => onToggle(cause.id)}
+              onPress={() => {
+                triggerTapHaptic();
+                onToggle(cause.id);
+              }}
               style={({ pressed }) => [
                 styles.causeRow,
                 pressed && !disabled && styles.pressed,

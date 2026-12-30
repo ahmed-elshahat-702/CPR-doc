@@ -9,6 +9,7 @@ export type SessionRecord = {
   outcome: Outcome | null;
   protocolVersion: string;
   appVersion: string;
+  clockBackwardsAt: number | null;
 };
 
 export type LoadedSession = {
@@ -79,12 +80,14 @@ export async function startSession(
     outcome: null,
     protocolVersion: input.protocolVersion,
     appVersion: input.appVersion,
+    clockBackwardsAt: null,
   };
 
   await db.withTransactionAsync(async () => {
     await db.runAsync(
-      `INSERT INTO sessions (id, startedAt, endedAt, outcome, protocolVersion, appVersion)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO sessions
+         (id, startedAt, endedAt, outcome, protocolVersion, appVersion, clockBackwardsAt)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
       [
         session.id,
         session.startedAt,
@@ -92,6 +95,7 @@ export async function startSession(
         session.outcome,
         session.protocolVersion,
         session.appVersion,
+        session.clockBackwardsAt,
       ]
     );
     await insertEvent(db, startEvent);
@@ -170,7 +174,7 @@ async function loadSession(db: Database, session: SessionRecord): Promise<Loaded
 
 export async function restoreActiveSession(db: Database): Promise<LoadedSession | null> {
   const session = await db.getFirstAsync<SessionRow>(
-    `SELECT id, startedAt, endedAt, outcome, protocolVersion, appVersion
+    `SELECT id, startedAt, endedAt, outcome, protocolVersion, appVersion, clockBackwardsAt
      FROM sessions
      WHERE endedAt IS NULL
      ORDER BY startedAt DESC, rowid DESC
@@ -183,4 +187,18 @@ export async function restoreActiveSession(db: Database): Promise<LoadedSession 
   }
 
   return loadSession(db, session);
+}
+
+/** Records the first time a backwards device-clock change was seen for a session. */
+export async function flagSessionClockBackwards(
+  db: Database,
+  sessionId: string,
+  at: number
+): Promise<void> {
+  await db.runAsync(
+    `UPDATE sessions
+     SET clockBackwardsAt = COALESCE(clockBackwardsAt, ?)
+     WHERE id = ? AND endedAt IS NULL`,
+    [at, sessionId]
+  );
 }

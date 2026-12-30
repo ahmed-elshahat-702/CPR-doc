@@ -4,7 +4,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { protocol } from '@/clinical/protocol';
 import type { LoadedSession } from '@/data/sessionRepository';
+import { triggerTapHaptic } from '@/services/feedback';
 import { useSessionStore } from '@/state/sessionStore';
+import { useSettingsStore } from '@/state/settingsStore';
 import { getEventLabel } from '@/ui/eventLabels';
 import { formatClockTime, formatDuration } from '@/ui/format';
 import { strings } from '@/ui/strings.ar';
@@ -36,11 +38,13 @@ function StartView() {
   const isStarting = useSessionStore((state) => state.isStarting);
   const startError = useSessionStore((state) => state.startError);
   const startNewSession = useSessionStore((state) => state.startNewSession);
+  const metronomeRate = useSettingsStore((state) => state.metronomeRate);
 
   const diameter = Math.max(180, Math.min(270, width - 80, height * 0.36));
   const innerDiameter = diameter - 24;
 
   const handleStart = async () => {
+    triggerTapHaptic();
     const started = await startNewSession();
     if (started) {
       router.replace('/live');
@@ -95,7 +99,7 @@ function StartView() {
           <InfoRow label={strings.start.protocolLabel} value={protocol.version} ltr />
           <InfoRow
             label={strings.start.metronomeLabel}
-            value={`${protocol.metronome.defaultRatePerMinute} / min`}
+            value={`${metronomeRate} / min`}
             ltr
           />
         </View>
@@ -138,7 +142,10 @@ function ResumeView({ session }: { session: LoadedSession }) {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={strings.resume.continueButton}
-            onPress={() => router.replace('/live')}
+            onPress={() => {
+              triggerTapHaptic();
+              router.replace('/live');
+            }}
             style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
           >
             <Text style={styles.primaryButtonText}>{strings.resume.continueButton}</Text>
@@ -168,7 +175,10 @@ function LoadErrorView({ onRetry }: { onRetry: () => void }) {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={strings.start.retry}
-          onPress={onRetry}
+          onPress={() => {
+            triggerTapHaptic();
+            onRetry();
+          }}
           style={({ pressed }) => [styles.retryButton, pressed && styles.pressed]}
         >
           <Text style={styles.primaryButtonText}>{strings.start.retry}</Text>

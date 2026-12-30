@@ -6,6 +6,7 @@ import { openAppDatabase } from '../data/database';
 import type { Database } from '../data/migrations';
 import {
   appendEvents as saveEvents,
+  flagSessionClockBackwards,
   restoreActiveSession,
   startSession as saveNewSession,
   type LoadedSession,
@@ -21,6 +22,7 @@ import type {
 } from '../domain/events';
 import { applyEvent, createUndoEvent } from '../domain/reducer';
 import { createId } from './ids';
+import { useSettingsStore } from './settingsStore';
 
 export type AppStatus = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -44,6 +46,7 @@ type SessionStore = {
   logCauseCheck: (checkedCauseIds: ReversibleCauseId[]) => Promise<boolean>;
   undoLastEvent: () => Promise<boolean>;
   endSession: (outcome: Outcome) => Promise<boolean>;
+  flagClockBackwards: (at: number) => Promise<boolean>;
   clearStartError: () => void;
   clearActionError: () => void;
 };
@@ -126,6 +129,7 @@ export const useSessionStore = create<SessionStore>((set, get) => {
       set({ status: 'loading', initError: null });
       try {
         const db = await openAppDatabase();
+        await useSettingsStore.getState().load(db);
         const activeSession = await restoreActiveSession(db);
         set({ db, activeSession, status: 'ready' });
       } catch (error) {
@@ -268,6 +272,35 @@ export const useSessionStore = create<SessionStore>((set, get) => {
         }),
         { clearActiveAfter: true }
       ),
+
+    flagClockBackwards: async (at) => {
+      const { db, activeSession, status } = get();
+      if (
+        status !== 'ready' ||
+        !db ||
+        !activeSession ||
+        activeSession.session.clockBackwardsAt !== null
+      ) {
+        return false;
+      }
+
+      try {
+        await flagSessionClockBackwards(db, activeSession.session.id, at);
+        const latest = get().activeSession;
+        if (latest && latest.session.id === activeSession.session.id) {
+          set({
+            activeSession: {
+              ...latest,
+              session: { ...latest.session, clockBackwardsAt: at },
+            },
+          });
+        }
+        return true;
+      } catch {
+        // The on-screen warning still shows even if this flag cannot be stored.
+        return false;
+      }
+    },
 
     clearStartError: () => set({ startError: null }),
     clearActionError: () => set({ actionError: null }),

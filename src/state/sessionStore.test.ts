@@ -471,6 +471,18 @@ describe('sessionStore', () => {
     expect(activeSession?.state.events.map((event) => event.type)).toEqual(['START']);
   });
 
+  it('persists a backwards clock flag on the active session once', async () => {
+    await useSessionStore.getState().initialize();
+    await useSessionStore.getState().startNewSession();
+
+    expect(await useSessionStore.getState().flagClockBackwards(1_500)).toBe(true);
+    expect(useSessionStore.getState().activeSession?.session.clockBackwardsAt).toBe(1_500);
+    expect(await useSessionStore.getState().flagClockBackwards(2_500)).toBe(false);
+
+    const restored = await restoreActiveSession(db);
+    expect(restored?.session.clockBackwardsAt).toBe(1_500);
+  });
+
   it('reports initialization errors and can retry', async () => {
     openAppDatabaseMock.mockRejectedValueOnce(new Error('disk full'));
 

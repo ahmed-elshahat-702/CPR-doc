@@ -24,6 +24,7 @@ import { initializeDatabase, type Database } from './migrations';
 import {
   appendEvent,
   appendEvents,
+  flagSessionClockBackwards,
   restoreActiveSession,
   startSession,
   type StartSessionInput,
@@ -93,7 +94,7 @@ const startEvent: StartEvent = {
 };
 
 describe('database migrations', () => {
-  it('creates schema version 1 and is safe to run again', async () => {
+  it('creates the latest schema version and is safe to run again', async () => {
     const { db, raw } = openTestDatabase();
     try {
       await initializeDatabase(db);
@@ -102,22 +103,73 @@ describe('database migrations', () => {
         'PRAGMA user_version',
         []
       );
-      expect(version?.user_version).toBe(1);
+      expect(version?.user_version).toBe(3);
 
       const tables = await db.getAllAsync<{ name: string }>(
         `SELECT name FROM sqlite_master
-         WHERE type = 'table' AND name IN ('sessions', 'events')
+         WHERE type = 'table' AND name IN ('sessions', 'events', 'settings')
          ORDER BY name`,
         []
       );
-      expect(tables.map((table) => table.name)).toEqual(['events', 'sessions']);
+      expect(tables.map((table) => table.name)).toEqual([
+        'events',
+        'sessions',
+        'settings',
+      ]);
 
       await initializeDatabase(db);
       const versionAfterSecondRun = await db.getFirstAsync<{ user_version: number }>(
         'PRAGMA user_version',
         []
       );
-      expect(versionAfterSecondRun?.user_version).toBe(1);
+      expect(versionAfterSecondRun?.user_version).toBe(3);
+    } finally {
+      raw.close();
+    }
+  });
+
+  it('upgrades a version 1 database without losing saved sessions', async () => {
+    const { db, raw } = openTestDatabase();
+    try {
+      raw.exec(`
+        CREATE TABLE sessions (
+          id TEXT PRIMARY KEY NOT NULL,
+          startedAt INTEGER NOT NULL,
+          endedAt INTEGER,
+          outcome TEXT,
+          protocolVersion TEXT NOT NULL,
+          appVersion TEXT NOT NULL
+        );
+        INSERT INTO sessions (id, startedAt, protocolVersion, appVersion)
+        VALUES ('old-session', 500, 'AHA 2025', '1.0.0');
+        PRAGMA user_version = 1;
+      `);
+
+      await initializeDatabase(db);
+
+      const version = await db.getFirstAsync<{ user_version: number }>(
+        'PRAGMA user_version',
+        []
+      );
+      expect(version?.user_version).toBe(3);
+
+      const columns = await db.getAllAsync<{ name: string }>(
+        'PRAGMA table_info(sessions)',
+        []
+      );
+      expect(columns.map((column) => column.name)).toContain('clockBackwardsAt');
+
+      const settingsTable = await db.getFirstAsync<{ name: string }>(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'settings'",
+        []
+      );
+      expect(settingsTable?.name).toBe('settings');
+
+      const oldSession = await db.getFirstAsync<{ id: string; clockBackwardsAt: number | null }>(
+        'SELECT id, clockBackwardsAt FROM sessions WHERE id = ?',
+        ['old-session']
+      );
+      expect(oldSession).toEqual({ id: 'old-session', clockBackwardsAt: null });
     } finally {
       raw.close();
     }
@@ -149,6 +201,7 @@ describe('sessionRepository', () => {
       outcome: null,
       protocolVersion: 'AHA 2025',
       appVersion: '1.0.0',
+      clockBackwardsAt: null,
     });
     expect(started.storedEvents).toEqual([startEvent]);
     expect(started.state).toMatchObject({
@@ -164,6 +217,16 @@ describe('sessionRepository', () => {
 
   it('returns null when there is no active session', async () => {
     expect(await restoreActiveSession(db)).toBeNull();
+  });
+
+  it('flags a backwards clock once and keeps the first timestamp', async () => {
+    await startSession(db, sessionInput);
+
+    await flagSessionClockBackwards(db, sessionInput.id, 2_000);
+    await flagSessionClockBackwards(db, sessionInput.id, 9_000);
+
+    const restored = await restoreActiveSession(db);
+    expect(restored?.session.clockBackwardsAt).toBe(2_000);
   });
 
   it('rolls back the session row if the START event cannot be saved', async () => {
@@ -513,6 +576,7 @@ describe('restore after reopening the database file', () => {
           outcome: null,
           protocolVersion: 'AHA 2025',
           appVersion: '1.0.0',
+          clockBackwardsAt: null,
         });
         expect(restored?.storedEvents).toEqual([startEvent, shock]);
         expect(restored?.state.events.map((event) => event.type)).toEqual([

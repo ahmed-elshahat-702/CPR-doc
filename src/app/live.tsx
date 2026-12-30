@@ -1,8 +1,12 @@
+import { setAudioModeAsync, useAudioPlayer } from 'expo-audio';
 import { Redirect } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useKeepAwake } from 'expo-keep-awake';
+import { useEffect, useRef, useState } from 'react';
+import { AppState, BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import type { LoadedSession } from '@/data/sessionRepository';
+import { hasClockMovedBackwards } from '@/domain/clock';
 import type {
   AirwayType,
   AntiarrhythmicDrug,
@@ -21,7 +25,15 @@ import {
   getSecondsSinceLastEpinephrine,
   hasRosc,
 } from '@/domain/selectors';
+import { getDueAlertCues } from '@/services/alertLogic';
+import {
+  cancelSessionNotifications,
+  syncSessionNotifications,
+} from '@/services/alerts';
+import { triggerAlertHaptic, triggerTapHaptic } from '@/services/feedback';
+import { useMetronome } from '@/services/metronome';
 import { useSessionStore } from '@/state/sessionStore';
+import { useSettingsStore } from '@/state/settingsStore';
 import { useNow } from '@/state/useNow';
 import { getEventLabel } from '@/ui/eventLabels';
 import { formatDuration } from '@/ui/format';
@@ -37,10 +49,23 @@ import {
 import { strings } from '@/ui/strings.ar';
 import { colors, fontNames, layout, radius } from '@/ui/theme';
 
+const ALERT_SOUND = require('../../assets/sounds/alert.wav') as number;
+const METRONOME_SOUND = require('../../assets/sounds/metronome.wav') as number;
+
 type SheetKind = 'rhythm' | 'shock' | 'antiarrhythmic' | 'airway' | 'causes' | 'end' | null;
 
-export default function LiveScreen() {
+export default function LiveRoute() {
   const activeSession = useSessionStore((state) => state.activeSession);
+
+  if (!activeSession) {
+    return <Redirect href="/" />;
+  }
+
+  return <LiveSessionView activeSession={activeSession} />;
+}
+
+function LiveSessionView({ activeSession }: { activeSession: LoadedSession }) {
+  const { session, state } = activeSession;
   const isSavingEvent = useSessionStore((state) => state.isSavingEvent);
   const actionError = useSessionStore((state) => state.actionError);
   const logAdrenaline = useSessionStore((state) => state.logAdrenaline);
@@ -52,9 +77,35 @@ export default function LiveScreen() {
   const logCauseCheck = useSessionStore((state) => state.logCauseCheck);
   const undoLastEvent = useSessionStore((state) => state.undoLastEvent);
   const endSession = useSessionStore((state) => state.endSession);
+  const flagClockBackwards = useSessionStore((state) => state.flagClockBackwards);
   const clearActionError = useSessionStore((state) => state.clearActionError);
+
+  const metronomeRate = useSettingsStore((state) => state.metronomeRate);
+  const metronomeSound = useSettingsStore((state) => state.metronomeSound);
+  const alertSound = useSettingsStore((state) => state.alertSound);
+  const vibration = useSettingsStore((state) => state.vibration);
+  const isSavingSetting = useSettingsStore((state) => state.isSaving);
+  const settingsError = useSettingsStore((state) => state.error);
+  const setMetronomeSound = useSettingsStore((state) => state.setMetronomeSound);
+  const clearSettingsError = useSettingsStore((state) => state.clearError);
+
   const [sheet, setSheet] = useState<SheetKind>(null);
+  const [clockWarning, setClockWarning] = useState(session.clockBackwardsAt !== null);
   const now = useNow();
+  const alertPlayer = useAudioPlayer(ALERT_SOUND);
+  const metronomePlayer = useAudioPlayer(METRONOME_SOUND);
+  const firedCueKeys = useRef<Set<string>>(new Set());
+  const highestNowRef = useRef(now);
+  const clockFlagRequestedRef = useRef(false);
+
+  useKeepAwake('cpr-live-session');
+
+  useEffect(() => {
+    void setAudioModeAsync({
+      playsInSilentMode: true,
+      interruptionMode: 'mixWithOthers',
+    }).catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (sheet === null) {
@@ -74,11 +125,10 @@ export default function LiveScreen() {
     };
   }, [sheet, isSavingEvent, clearActionError]);
 
-  if (!activeSession) {
-    return <Redirect href="/" />;
-  }
-
-  const { session, state } = activeSession;
+  const clockBackwardsFlagged =
+    session.clockBackwardsAt !== null ||
+    clockWarning ||
+    hasClockMovedBackwards(state, now);
   const totalSeconds = getElapsedSeconds(state, now);
   const totalTime = formatDuration(totalSeconds);
   const cycle = getCycleTimer(state, now);
@@ -105,7 +155,85 @@ export default function LiveScreen() {
 
   const sheetError = actionError ? strings.live.saveError : null;
 
+  useMetronome({
+    enabled: !rosc && metronomeSound,
+    ratePerMinute: metronomeRate,
+    onTick: () => {
+      void metronomePlayer
+        .seekTo(0)
+        .then(() => {
+          metronomePlayer.play();
+        })
+        .catch(() => {});
+    },
+  });
+
+  useEffect(() => {
+    if (session.clockBackwardsAt !== null || clockFlagRequestedRef.current) {
+      highestNowRef.current = Math.max(highestNowRef.current, now);
+      return;
+    }
+    if (hasClockMovedBackwards(state, now, highestNowRef.current)) {
+      clockFlagRequestedRef.current = true;
+      setClockWarning(true);
+      void flagClockBackwards(now);
+      return;
+    }
+    if (now > highestNowRef.current) {
+      highestNowRef.current = now;
+    }
+  }, [session.clockBackwardsAt, state, now, flagClockBackwards]);
+
+  useEffect(() => {
+    firedCueKeys.current = new Set();
+  }, [session.id]);
+
+  useEffect(() => {
+    const fresh = getDueAlertCues(state, now).filter(
+      (cue) => !firedCueKeys.current.has(cue.key)
+    );
+    if (fresh.length === 0) {
+      return;
+    }
+    for (const cue of fresh) {
+      firedCueKeys.current.add(cue.key);
+    }
+    const severity = fresh.some((cue) => cue.severity === 'error') ? 'error' : 'warning';
+    triggerAlertHaptic(severity);
+    if (alertSound) {
+      void alertPlayer
+        .seekTo(0)
+        .then(() => {
+          alertPlayer.play();
+        })
+        .catch(() => {});
+    }
+  }, [state, now, alertSound, alertPlayer]);
+
+  useEffect(() => {
+    void syncSessionNotifications(state, Date.now(), { alertSound, vibration });
+  }, [state, alertSound, vibration]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        void syncSessionNotifications(state, Date.now(), { alertSound, vibration });
+      }
+    });
+    return () => {
+      subscription.remove();
+    };
+  }, [state, alertSound, vibration]);
+
+  useEffect(
+    () => () => {
+      void cancelSessionNotifications();
+    },
+    [session.id]
+  );
+
   const openSheet = (next: Exclude<SheetKind, null>) => {
+    triggerTapHaptic();
     clearActionError();
     setSheet(next);
   };
@@ -156,22 +284,58 @@ export default function LiveScreen() {
   };
 
   const handleGridRosc = () => {
+    triggerTapHaptic();
     clearActionError();
     void logRosc();
   };
 
   const handleUndo = () => {
+    triggerTapHaptic();
     clearActionError();
     void undoLastEvent();
+  };
+
+  const handleToggleMetronome = () => {
+    triggerTapHaptic();
+    clearSettingsError();
+    void setMetronomeSound(!metronomeSound);
   };
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
       <View style={styles.content}>
         <View style={styles.totalRow}>
-          <Text style={styles.totalLabel}>{strings.live.totalLabel}</Text>
-          <Text style={styles.totalTime}>{totalTime}</Text>
+          <View style={styles.totalInfo}>
+            <Text style={styles.totalLabel}>{strings.live.totalLabel}</Text>
+            <Text style={styles.totalTime}>{totalTime}</Text>
+          </View>
+          <Pressable
+            accessibilityRole="switch"
+            accessibilityLabel={strings.live.actions.metronomeA11y}
+            accessibilityState={{ checked: metronomeSound, disabled: isSavingSetting }}
+            disabled={isSavingSetting}
+            onPress={handleToggleMetronome}
+            style={({ pressed }) => [
+              styles.metronomeToggle,
+              !metronomeSound && styles.metronomeToggleMuted,
+              pressed && !isSavingSetting && styles.pressed,
+              isSavingSetting && styles.disabled,
+            ]}
+          >
+            <Text style={styles.metronomeToggleTitle}>{strings.live.actions.metronome}</Text>
+            <Text style={styles.metronomeToggleState}>
+              {metronomeSound
+                ? strings.live.actions.metronomeOn
+                : strings.live.actions.metronomeMuted}
+            </Text>
+          </Pressable>
         </View>
+
+        {clockBackwardsFlagged ? (
+          <View style={styles.clockWarning} accessibilityRole="alert">
+            <Text style={styles.clockWarningText}>{strings.live.clockBackwards}</Text>
+          </View>
+        ) : null}
 
         {cycle ? (
           <View style={[styles.cycleCard, cycle.isDue && styles.dueCard]}>
@@ -211,6 +375,7 @@ export default function LiveScreen() {
             accessibilityState={{ disabled: isSavingEvent, busy: isSavingEvent }}
             disabled={isSavingEvent}
             onPress={() => {
+              triggerTapHaptic();
               void logAdrenaline();
             }}
             style={({ pressed }) => [
@@ -348,6 +513,9 @@ export default function LiveScreen() {
         {actionError && sheet === null ? (
           <Text style={styles.errorText}>{strings.live.saveError}</Text>
         ) : null}
+        {settingsError && sheet === null ? (
+          <Text style={styles.errorText}>{strings.settings.saveError}</Text>
+        ) : null}
 
         <View style={styles.spacer} />
 
@@ -482,6 +650,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 12,
   },
+  totalInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flexShrink: 1,
+  },
   totalLabel: {
     color: colors.text,
     fontFamily: fontNames.regular,
@@ -494,6 +668,46 @@ const styles = StyleSheet.create({
     fontSize: 24,
     writingDirection: 'ltr',
     fontVariant: ['tabular-nums'],
+  },
+  metronomeToggle: {
+    minHeight: 56,
+    minWidth: 98,
+    borderRadius: radius.button,
+    backgroundColor: colors.button,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  metronomeToggleMuted: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.muted,
+  },
+  clockWarning: {
+    backgroundColor: colors.due,
+    borderRadius: radius.card,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  clockWarningText: {
+    color: colors.dueText,
+    fontFamily: fontNames.bold,
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: 'center',
+  },
+  metronomeToggleTitle: {
+    color: colors.text,
+    fontFamily: fontNames.bold,
+    fontSize: 15,
+    textAlign: 'center',
+  },
+  metronomeToggleState: {
+    color: colors.muted,
+    fontFamily: fontNames.regular,
+    fontSize: 13,
+    textAlign: 'center',
   },
   cycleCard: {
     backgroundColor: colors.surface,

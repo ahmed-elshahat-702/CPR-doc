@@ -1,7 +1,7 @@
 import type { SQLiteBindParams, SQLiteRunResult } from 'expo-sqlite';
 
 export const DATABASE_NAME = 'cpr-doc.db';
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 3;
 
 /**
  * The small part of expo-sqlite that the repository needs.
@@ -46,6 +46,23 @@ BEGIN
 END;
 `;
 
+const SETTINGS_SCHEMA = `
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY NOT NULL,
+  value TEXT NOT NULL
+);
+`;
+
+const CLOCK_FLAG_SCHEMA = `
+ALTER TABLE sessions ADD COLUMN clockBackwardsAt INTEGER;
+`;
+
+const MIGRATIONS: readonly { version: number; sql: string }[] = [
+  { version: 1, sql: INITIAL_SCHEMA },
+  { version: 2, sql: SETTINGS_SCHEMA },
+  { version: 3, sql: CLOCK_FLAG_SCHEMA },
+];
+
 export async function migrateDatabase(db: Database): Promise<void> {
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version', []);
   const currentVersion = row?.user_version ?? 0;
@@ -56,10 +73,13 @@ export async function migrateDatabase(db: Database): Promise<void> {
     );
   }
 
-  if (currentVersion === 0) {
+  for (const migration of MIGRATIONS) {
+    if (currentVersion >= migration.version) {
+      continue;
+    }
     await db.withTransactionAsync(async () => {
-      await db.execAsync(INITIAL_SCHEMA);
-      await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION};`);
+      await db.execAsync(migration.sql);
+      await db.execAsync(`PRAGMA user_version = ${migration.version};`);
     });
   }
 }

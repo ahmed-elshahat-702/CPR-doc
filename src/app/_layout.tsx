@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { initializeNotifications } from '@/services/alerts';
 import { useSessionStore } from '@/state/sessionStore';
 import { fontAssets } from '@/ui/fonts';
 import { colors } from '@/ui/theme';
@@ -19,6 +20,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     initialize();
+    void initializeNotifications();
   }, [initialize]);
 
   useEffect(() => {

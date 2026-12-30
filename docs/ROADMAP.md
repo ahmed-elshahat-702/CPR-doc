@@ -22,7 +22,7 @@ Exit: full session survives killing the app.
 
 ## Phase 3 — Full features
 - [x] T3.1 Drugs, airway, Hs and Ts
-- [ ] T3.2 Metronome, haptics, notifications, keep-awake
+- [x] T3.2 Metronome, haptics, notifications, keep-awake
 - [ ] T3.3 Report, PDF, history, settings
 Exit: every PRD feature passes.
 

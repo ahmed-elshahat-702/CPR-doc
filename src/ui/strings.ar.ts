@@ -32,6 +32,7 @@ export const strings = {
     roscDetail: 'التذكيرات متوقفة بعد ROSC.',
     lastEvent: 'آخر تسجيل',
     saveError: 'تعذّر حفظ الإجراء. جرّب تاني.',
+    clockBackwards: 'تنبيه: ساعة الجهاز رجعت للخلف. أوقات الأحداث المحفوظة ما اتغيرتش.',
     actions: {
       shock: 'Shock',
       rhythm: 'Rhythm',
@@ -42,9 +43,29 @@ export const strings = {
       causes: 'Hs و Ts',
       antiarrhythmicHint: 'فكّر في Lidocaine',
       antiarrhythmicReminder: 'فكّر في Amiodarone أو Lidocaine',
+      metronome: 'Metronome',
+      metronomeOn: 'شغال',
+      metronomeMuted: 'مكتوم',
+      metronomeA11y: 'صوت الـ metronome',
       undo: 'تراجع',
       end: 'إنهاء',
     },
+  },
+  settings: {
+    saveError: 'تعذّر حفظ الإعداد. جرّب تاني.',
+  },
+  notifications: {
+    channels: {
+      soundVibrate: 'تنبيهات الإنعاش (صوت واهتزاز)',
+      sound: 'تنبيهات الإنعاش (صوت)',
+      vibrate: 'تنبيهات الإنعاش (اهتزاز)',
+      silent: 'تنبيهات الإنعاش (بدون صوت)',
+    },
+    cycleDueBody: 'بدّل الـ compressor وسجّل الـ rhythm.',
+    adrenalineWindowBody: (fromMinutes: number, toMinutes: number) =>
+      `من ${fromMinutes} لـ ${toMinutes} دقايق بعد آخر جرعة.`,
+    adrenalineOverdueBody: (fromMinutes: number, toMinutes: number) =>
+      `عدّى ${toMinutes} دقايق من آخر جرعة (النافذة ${fromMinutes} لـ ${toMinutes}).`,
   },
   sheet: {
     total: 'الوقت الكلي',
