@@ -1,5 +1,9 @@
 # Progress
-Current phase: 3
+Current phase: 4
+## Phase 4 — Validation (in progress)
+- [ ] T4.1 Clinical reviewer signs off — review packet ready in `docs/CLINICAL_REVIEW.md` (all values, reminder rows and product choices to check); status stays `NOT REVIEWED` / `NOT SIGNED` until a qualified reviewer fills and signs it and `docs/CLINICAL_RULES.md`.
+- [ ] T4.2 Mannequin drills — device checks, three scripted scenarios, observer sheet, problem log and staff log ready in `docs/DRILLS.md`; needs at least 5 staff and a real Android phone.
+- [ ] T4.3 Fix and retest — fix/retest log section is prepared in `docs/DRILLS.md`; starts after the drills record real problems.
 ## Done
 - [x] T0.1 Expo project, TypeScript strict, lint, Jest — `typecheck`, `lint`, `test` scripts working; sanity test passes.
 - [x] T0.2 RTL, theme, font, Arabic strings — forced RTL via `expo-localization` + `LocaleProvider`, dark theme tokens from DESIGN, offline IBM Plex Sans Arabic (400/600/700), `src/ui/strings.ar.ts`; starter screens replaced by a temporary setup screen.
@@ -42,7 +46,11 @@ Current phase: 3
 - T3.3 END flow: saving END clears the active session and stores `lastEndedSessionId`, so Live redirects to `/report?sessionId=...`; the Report clears that marker on mount. `إنعاش جديد` uses `router.dismissTo('/')` to return to Start; a report opened from History shows a `رجوع` button. Report, History and Settings are stack routes with no headers, matching the existing Start/Live screens.
 - T3.3 PDF uses an offline RTL HTML document built from the same report view model (timeline, counts, versions, clock warning), prints it to a local file with `expo-print`, then opens the system share sheet as `application/pdf` with `expo-sharing`. The HTML asks for IBM Plex Sans Arabic and falls back to Android system Arabic fonts because the bundled font is not embedded; this, plus the share sheet and generated PDF layout, still needs verification on a real Android device during T4.2.
 - T3.3 dependencies added in `package.json`/`package-lock.json`: `expo-print` (`~58.0.9`) and `expo-sharing` (`~58.0.25`), plus the `expo-sharing` config plugin in `app.json`; APIs were checked in the installed type definitions before use.
+- T4.1 review packet (`docs/CLINICAL_REVIEW.md`) lists every clinical value (C1–C14), every reminder row (R1–R11) and the product choices needing approval (P1–P8), with sign-off fields. No code value or review status changed; `protocol.source.reviewStatus` stays `NOT REVIEWED` until a qualified reviewer signs.
+- T4.2/T4.3 drill plan (`docs/DRILLS.md`) contains the device checks from TESTING.md, two scripted mannequin scenarios (VF/pVT with undo/antiarrhythmic/ROSC; Asystole/PEA with airway/ETCO2/Hs and Ts/overdue alert), a resume/PDF/history scenario, observer sheet, problem log and staff log. Scenario times are drill instructions, not clinical guidance. The scripts must be checked by the clinical reviewer before use.
 ## Open questions
-- Who is the clinical reviewer?
+- Who is the clinical reviewer and what are their qualifications?
 - Does the hospital protocol differ from AHA 2025?
 - Are the four undrawn designs (delete confirmation, compression mode picker, past report opening, PDF layout) and the PDF system-font fallback acceptable to the owner?
+- Should the "Disclaimer present" release gate (mockup `design/Disclaimer.dc.html`, currently scheduled in T5.1) be moved into Phase 4 or kept in Phase 5?
+- The working tree has uncommitted `expo-dev-client` additions in `package.json`/`package-lock.json` not made by the T3.3/T4 documentation tasks; confirm whether to keep and commit them.

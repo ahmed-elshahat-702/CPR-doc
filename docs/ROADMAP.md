@@ -27,8 +27,8 @@ Exit: full session survives killing the app.
 Exit: every PRD feature passes.
 
 ## Phase 4 — Validation
-- [ ] T4.1 Clinical reviewer signs off
-- [ ] T4.2 Mannequin drills with at least 5 staff; record problems
+- [ ] T4.1 Clinical reviewer signs off (review packet: `docs/CLINICAL_REVIEW.md`)
+- [ ] T4.2 Mannequin drills with at least 5 staff; record problems (plan and logs: `docs/DRILLS.md`)
 - [ ] T4.3 Fix and retest
 Exit: release gates in TESTING.md.
 
