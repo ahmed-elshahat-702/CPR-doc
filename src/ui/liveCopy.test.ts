@@ -1,5 +1,10 @@
 import type { AdrenalineReminder } from '../domain/reminders';
-import { buildAdrenalineLogLabel, buildAdrenalineView } from './liveCopy';
+import {
+  buildAdrenalineLogLabel,
+  buildAdrenalineView,
+  parseCustomEnergy,
+  quickShockEnergies,
+} from './liveCopy';
 
 const base: AdrenalineReminder = {
   status: 'hidden',
@@ -93,5 +98,22 @@ describe('buildAdrenalineView', () => {
 
   it('builds the log button label from the protocol dose', () => {
     expect(buildAdrenalineLogLabel()).toBe('سجّل: اتعطت 1 mg');
+  });
+});
+
+describe('shock energy helpers', () => {
+  it('offers only example energies from the protocol', () => {
+    expect(quickShockEnergies).toEqual([120, 200]);
+  });
+
+  it('accepts only positive integer custom energy values', () => {
+    expect(parseCustomEnergy('150')).toBe(150);
+    expect(parseCustomEnergy(' 360 ')).toBe(360);
+    expect(parseCustomEnergy('')).toBeNull();
+    expect(parseCustomEnergy('0')).toBeNull();
+    expect(parseCustomEnergy('-150')).toBeNull();
+    expect(parseCustomEnergy('12.5')).toBeNull();
+    expect(parseCustomEnergy('abc')).toBeNull();
+    expect(parseCustomEnergy('99999999999999999999')).toBeNull();
   });
 });

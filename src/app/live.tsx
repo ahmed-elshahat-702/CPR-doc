@@ -1,23 +1,59 @@
 import { Redirect } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { getCycleTimer, getElapsedSeconds, hasRosc } from '@/domain/selectors';
+import type { Outcome, Rhythm } from '@/domain/events';
+import { getLastUndoableEvent } from '@/domain/reducer';
 import { getAdrenalineReminder } from '@/domain/reminders';
+import {
+  countShocks,
+  getCycleTimer,
+  getElapsedSeconds,
+  getSecondsSinceLastEpinephrine,
+  hasRosc,
+} from '@/domain/selectors';
 import { useSessionStore } from '@/state/sessionStore';
 import { useNow } from '@/state/useNow';
 import { getEventLabel } from '@/ui/eventLabels';
 import { formatDuration } from '@/ui/format';
 import { buildAdrenalineLogLabel, buildAdrenalineView } from '@/ui/liveCopy';
+import { EndSheet, RhythmSheet, ShockSheet } from '@/ui/liveSheets';
 import { strings } from '@/ui/strings.ar';
 import { colors, fontNames, layout, radius } from '@/ui/theme';
+
+type SheetKind = 'rhythm' | 'shock' | 'end' | null;
 
 export default function LiveScreen() {
   const activeSession = useSessionStore((state) => state.activeSession);
   const isSavingEvent = useSessionStore((state) => state.isSavingEvent);
   const actionError = useSessionStore((state) => state.actionError);
   const logAdrenaline = useSessionStore((state) => state.logAdrenaline);
+  const logRhythm = useSessionStore((state) => state.logRhythm);
+  const logShock = useSessionStore((state) => state.logShock);
+  const logRosc = useSessionStore((state) => state.logRosc);
+  const undoLastEvent = useSessionStore((state) => state.undoLastEvent);
+  const endSession = useSessionStore((state) => state.endSession);
+  const clearActionError = useSessionStore((state) => state.clearActionError);
+  const [sheet, setSheet] = useState<SheetKind>(null);
   const now = useNow();
+
+  useEffect(() => {
+    if (sheet === null) {
+      return undefined;
+    }
+
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!isSavingEvent) {
+        setSheet(null);
+      }
+      return true;
+    });
+
+    return () => {
+      subscription.remove();
+    };
+  }, [sheet, isSavingEvent]);
 
   if (!activeSession) {
     return <Redirect href="/" />;
@@ -25,11 +61,17 @@ export default function LiveScreen() {
 
   const { session, state } = activeSession;
   const totalSeconds = getElapsedSeconds(state, now);
+  const totalTime = formatDuration(totalSeconds);
   const cycle = getCycleTimer(state, now);
   const rosc = hasRosc(state);
+  const shockCount = countShocks(state);
   const adrenalineView = buildAdrenalineView(getAdrenalineReminder(state, now));
+  const adrenalineElapsed = getSecondsSinceLastEpinephrine(state, now);
+  const sheetAdrenalineTime =
+    adrenalineElapsed === null ? '--:--' : formatDuration(adrenalineElapsed);
   const lastEvent = state.events.length > 0 ? state.events[state.events.length - 1] : null;
   const lastEventAt = lastEvent ? lastEvent.at : session.startedAt;
+  const canUndo = getLastUndoableEvent(state) !== null;
   const logLabel = buildAdrenalineLogLabel();
 
   const toneTextStyle = adrenalineView.tone === 'due' ? styles.dueText : styles.lightText;
@@ -40,12 +82,58 @@ export default function LiveScreen() {
         ? styles.lightText
         : styles.mutedText;
 
+  const sheetError = actionError ? strings.live.saveError : null;
+
+  const openSheet = (next: Exclude<SheetKind, null>) => {
+    clearActionError();
+    setSheet(next);
+  };
+
+  const closeSheet = () => {
+    if (!isSavingEvent) {
+      setSheet(null);
+    }
+  };
+
+  const runSheetAction = async (action: () => Promise<boolean>) => {
+    const saved = await action();
+    if (saved) {
+      setSheet(null);
+    }
+  };
+
+  const handleRhythm = (rhythm: Rhythm) => {
+    void runSheetAction(() => logRhythm(rhythm));
+  };
+
+  const handleRosc = () => {
+    void runSheetAction(() => logRosc());
+  };
+
+  const handleShock = (energyJ?: number) => {
+    void runSheetAction(() => logShock(energyJ));
+  };
+
+  const handleEnd = (outcome: Outcome) => {
+    void runSheetAction(() => endSession(outcome));
+  };
+
+  const handleGridRosc = () => {
+    clearActionError();
+    void logRosc();
+  };
+
+  const handleUndo = () => {
+    clearActionError();
+    void undoLastEvent();
+  };
+
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
       <View style={styles.content}>
         <View style={styles.totalRow}>
           <Text style={styles.totalLabel}>{strings.live.totalLabel}</Text>
-          <Text style={styles.totalTime}>{formatDuration(totalSeconds)}</Text>
+          <Text style={styles.totalTime}>{totalTime}</Text>
         </View>
 
         {cycle ? (
@@ -99,7 +187,69 @@ export default function LiveScreen() {
           </Pressable>
         </View>
 
-        {actionError ? <Text style={styles.errorText}>{strings.live.saveError}</Text> : null}
+        <View style={styles.actionGrid}>
+          <View style={styles.actionRow}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                shockCount > 0
+                  ? `${strings.live.actions.shock} ${shockCount}`
+                  : strings.live.actions.shock
+              }
+              accessibilityState={{ disabled: isSavingEvent }}
+              disabled={isSavingEvent}
+              onPress={() => openSheet('shock')}
+              style={({ pressed }) => [
+                styles.actionButton,
+                styles.shockButton,
+                pressed && !isSavingEvent && styles.pressed,
+                isSavingEvent && styles.disabled,
+              ]}
+            >
+              <Text style={styles.actionText}>{strings.live.actions.shock}</Text>
+              {shockCount > 0 ? (
+                <View style={styles.countBadge}>
+                  <Text style={styles.countBadgeText}>{shockCount}</Text>
+                </View>
+              ) : null}
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={strings.live.actions.rhythm}
+              accessibilityState={{ disabled: isSavingEvent }}
+              disabled={isSavingEvent}
+              onPress={() => openSheet('rhythm')}
+              style={({ pressed }) => [
+                styles.actionButton,
+                pressed && !isSavingEvent && styles.pressed,
+                isSavingEvent && styles.disabled,
+              ]}
+            >
+              <Text style={styles.actionText}>{strings.live.actions.rhythm}</Text>
+            </Pressable>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={rosc ? strings.live.actions.roscLogged : strings.live.actions.rosc}
+            accessibilityState={{ disabled: isSavingEvent || rosc }}
+            disabled={isSavingEvent || rosc}
+            onPress={handleGridRosc}
+            style={({ pressed }) => [
+              styles.actionButton,
+              styles.roscButton,
+              pressed && !isSavingEvent && !rosc && styles.pressed,
+              (isSavingEvent || rosc) && styles.disabled,
+            ]}
+          >
+            <Text style={styles.actionText}>
+              {rosc ? strings.live.actions.roscLogged : strings.live.actions.rosc}
+            </Text>
+          </Pressable>
+        </View>
+
+        {actionError && sheet === null ? (
+          <Text style={styles.errorText}>{strings.live.saveError}</Text>
+        ) : null}
 
         <View style={styles.spacer} />
 
@@ -111,7 +261,74 @@ export default function LiveScreen() {
             {formatDuration((lastEventAt - session.startedAt) / 1000)}
           </Text>
         </View>
+
+        <View style={styles.bottomActions}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={strings.live.actions.undo}
+            accessibilityState={{ disabled: !canUndo || isSavingEvent }}
+            disabled={!canUndo || isSavingEvent}
+            onPress={handleUndo}
+            style={({ pressed }) => [
+              styles.footerButton,
+              pressed && canUndo && !isSavingEvent && styles.pressed,
+              (!canUndo || isSavingEvent) && styles.disabled,
+            ]}
+          >
+            <Text style={styles.footerButtonText}>{strings.live.actions.undo}</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={strings.live.actions.end}
+            accessibilityState={{ disabled: isSavingEvent }}
+            disabled={isSavingEvent}
+            onPress={() => openSheet('end')}
+            style={({ pressed }) => [
+              styles.footerButton,
+              pressed && !isSavingEvent && styles.pressed,
+              isSavingEvent && styles.disabled,
+            ]}
+          >
+            <Text style={styles.footerButtonText}>{strings.live.actions.end}</Text>
+          </Pressable>
+        </View>
       </View>
+
+      {sheet === 'rhythm' ? (
+        <RhythmSheet
+          totalTime={totalTime}
+          adrenalineTime={sheetAdrenalineTime}
+          disabled={isSavingEvent}
+          error={sheetError}
+          alreadyRosc={rosc}
+          onRhythm={handleRhythm}
+          onRosc={handleRosc}
+          onCancel={closeSheet}
+        />
+      ) : null}
+
+      {sheet === 'shock' ? (
+        <ShockSheet
+          totalTime={totalTime}
+          adrenalineTime={sheetAdrenalineTime}
+          disabled={isSavingEvent}
+          error={sheetError}
+          shockNumber={shockCount + 1}
+          onShock={handleShock}
+          onCancel={closeSheet}
+        />
+      ) : null}
+
+      {sheet === 'end' ? (
+        <EndSheet
+          totalTime={totalTime}
+          adrenalineTime={sheetAdrenalineTime}
+          disabled={isSavingEvent}
+          error={sheetError}
+          onEnd={handleEnd}
+          onCancel={closeSheet}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -240,11 +457,56 @@ const styles = StyleSheet.create({
     fontSize: 18,
     textAlign: 'center',
   },
+  actionGrid: {
+    gap: 10,
+  },
+  actionRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  actionButton: {
+    flex: 1,
+    minHeight: 64,
+    borderRadius: radius.button,
+    backgroundColor: colors.button,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    gap: 8,
+  },
+  shockButton: {
+    backgroundColor: colors.danger,
+  },
+  roscButton: {
+    backgroundColor: colors.success,
+  },
+  actionText: {
+    color: colors.text,
+    fontFamily: fontNames.bold,
+    fontSize: 18,
+    textAlign: 'center',
+  },
+  countBadge: {
+    minWidth: 26,
+    height: 26,
+    borderRadius: 13,
+    paddingHorizontal: 7,
+    backgroundColor: 'rgba(0, 0, 0, 0.28)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  countBadgeText: {
+    color: colors.text,
+    fontFamily: fontNames.bold,
+    fontSize: 14,
+    fontVariant: ['tabular-nums'],
+  },
   pressed: {
     opacity: 0.8,
   },
   disabled: {
-    opacity: 0.65,
+    opacity: 0.5,
   },
   errorText: {
     color: colors.due,
@@ -274,5 +536,25 @@ const styles = StyleSheet.create({
     fontSize: 16,
     writingDirection: 'ltr',
     fontVariant: ['tabular-nums'],
+  },
+  bottomActions: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  footerButton: {
+    flex: 1,
+    minHeight: 56,
+    borderRadius: radius.button,
+    backgroundColor: colors.button,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  footerButtonText: {
+    color: colors.text,
+    fontFamily: fontNames.bold,
+    fontSize: 18,
+    textAlign: 'center',
   },
 });

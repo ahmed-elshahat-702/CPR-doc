@@ -10,8 +10,8 @@ import {
   startSession as saveNewSession,
   type LoadedSession,
 } from '../data/sessionRepository';
-import type { EpinephrineEvent } from '../domain/events';
-import { applyEvent } from '../domain/reducer';
+import type { AppEvent, Outcome, Rhythm } from '../domain/events';
+import { applyEvent, createUndoEvent } from '../domain/reducer';
 import { createId } from './ids';
 
 export type AppStatus = 'idle' | 'loading' | 'ready' | 'error';
@@ -28,69 +28,20 @@ type SessionStore = {
   initialize: () => Promise<void>;
   startNewSession: () => Promise<boolean>;
   logAdrenaline: () => Promise<boolean>;
+  logRhythm: (rhythm: Rhythm) => Promise<boolean>;
+  logShock: (energyJ?: number) => Promise<boolean>;
+  logRosc: () => Promise<boolean>;
+  undoLastEvent: () => Promise<boolean>;
+  endSession: (outcome: Outcome) => Promise<boolean>;
   clearStartError: () => void;
+  clearActionError: () => void;
 };
 
-export const useSessionStore = create<SessionStore>((set, get) => ({
-  status: 'idle',
-  initError: null,
-  db: null,
-  activeSession: null,
-  isStarting: false,
-  startError: null,
-  isSavingEvent: false,
-  actionError: null,
-
-  initialize: async () => {
-    const currentStatus = get().status;
-    if (currentStatus === 'loading' || currentStatus === 'ready') {
-      return;
-    }
-
-    set({ status: 'loading', initError: null });
-    try {
-      const db = await openAppDatabase();
-      const activeSession = await restoreActiveSession(db);
-      set({ db, activeSession, status: 'ready' });
-    } catch (error) {
-      set({
-        status: 'error',
-        initError: error instanceof Error ? error.message : String(error),
-      });
-    }
-  },
-
-  startNewSession: async () => {
-    const { db, activeSession, status, isStarting } = get();
-    if (status !== 'ready' || !db || isStarting) {
-      return false;
-    }
-    if (activeSession) {
-      return true;
-    }
-
-    set({ isStarting: true, startError: null });
-    try {
-      const created = await saveNewSession(db, {
-        id: createId(),
-        startEventId: createId(),
-        startedAt: Date.now(),
-        protocolVersion: protocol.version,
-        appVersion: Constants.expoConfig?.version ?? 'unknown',
-      });
-      set({ activeSession: created });
-      return true;
-    } catch (error) {
-      set({
-        startError: error instanceof Error ? error.message : String(error),
-      });
-      return false;
-    } finally {
-      set({ isStarting: false });
-    }
-  },
-
-  logAdrenaline: async () => {
+export const useSessionStore = create<SessionStore>((set, get) => {
+  const persistActiveEvent = async (
+    buildEvent: (active: LoadedSession, seq: number, now: number) => AppEvent | null,
+    options: { clearActiveAfter?: boolean } = {}
+  ): Promise<boolean> => {
     const { db, activeSession, status, isSavingEvent } = get();
     if (status !== 'ready' || !db || !activeSession || isSavingEvent) {
       return false;
@@ -100,29 +51,29 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
     }
 
     const lastStored = activeSession.storedEvents[activeSession.storedEvents.length - 1];
-    const event: EpinephrineEvent = {
-      id: createId(),
-      sessionId: activeSession.session.id,
-      type: 'EPINEPHRINE',
-      at: Date.now(),
-      payload: { doseMg: protocol.epinephrine.doseMg },
-      seq: (lastStored?.seq ?? 0) + 1,
-    };
+    const event = buildEvent(activeSession, (lastStored?.seq ?? 0) + 1, Date.now());
+    if (!event) {
+      return false;
+    }
 
     set({ isSavingEvent: true, actionError: null });
     try {
       await saveEvent(db, event);
 
-      const latest = get().activeSession;
-      if (latest && latest.session.id === event.sessionId) {
-        const storedEvents = [...latest.storedEvents, event];
-        set({
-          activeSession: {
-            ...latest,
-            storedEvents,
-            state: applyEvent(latest.state, event),
-          },
-        });
+      if (options.clearActiveAfter) {
+        set({ activeSession: null });
+      } else {
+        const latest = get().activeSession;
+        if (latest && latest.session.id === event.sessionId) {
+          const storedEvents = [...latest.storedEvents, event];
+          set({
+            activeSession: {
+              ...latest,
+              storedEvents,
+              state: applyEvent(latest.state, event),
+            },
+          });
+        }
       }
       return true;
     } catch (error) {
@@ -133,7 +84,126 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
     } finally {
       set({ isSavingEvent: false });
     }
-  },
+  };
 
-  clearStartError: () => set({ startError: null }),
-}));
+  return {
+    status: 'idle',
+    initError: null,
+    db: null,
+    activeSession: null,
+    isStarting: false,
+    startError: null,
+    isSavingEvent: false,
+    actionError: null,
+
+    initialize: async () => {
+      const currentStatus = get().status;
+      if (currentStatus === 'loading' || currentStatus === 'ready') {
+        return;
+      }
+
+      set({ status: 'loading', initError: null });
+      try {
+        const db = await openAppDatabase();
+        const activeSession = await restoreActiveSession(db);
+        set({ db, activeSession, status: 'ready' });
+      } catch (error) {
+        set({
+          status: 'error',
+          initError: error instanceof Error ? error.message : String(error),
+        });
+      }
+    },
+
+    startNewSession: async () => {
+      const { db, activeSession, status, isStarting } = get();
+      if (status !== 'ready' || !db || isStarting) {
+        return false;
+      }
+      if (activeSession) {
+        return true;
+      }
+
+      set({ isStarting: true, startError: null });
+      try {
+        const created = await saveNewSession(db, {
+          id: createId(),
+          startEventId: createId(),
+          startedAt: Date.now(),
+          protocolVersion: protocol.version,
+          appVersion: Constants.expoConfig?.version ?? 'unknown',
+        });
+        set({ activeSession: created });
+        return true;
+      } catch (error) {
+        set({
+          startError: error instanceof Error ? error.message : String(error),
+        });
+        return false;
+      } finally {
+        set({ isStarting: false });
+      }
+    },
+
+    logAdrenaline: () =>
+      persistActiveEvent((active, seq, now) => ({
+        id: createId(),
+        sessionId: active.session.id,
+        type: 'EPINEPHRINE',
+        at: now,
+        payload: { doseMg: protocol.epinephrine.doseMg },
+        seq,
+      })),
+
+    logRhythm: (rhythm) =>
+      persistActiveEvent((active, seq, now) => ({
+        id: createId(),
+        sessionId: active.session.id,
+        type: 'RHYTHM',
+        at: now,
+        payload: { rhythm },
+        seq,
+      })),
+
+    logShock: (energyJ) =>
+      persistActiveEvent((active, seq, now) => ({
+        id: createId(),
+        sessionId: active.session.id,
+        type: 'SHOCK',
+        at: now,
+        payload: energyJ === undefined ? {} : { energyJ },
+        seq,
+      })),
+
+    logRosc: () =>
+      persistActiveEvent((active, seq, now) => ({
+        id: createId(),
+        sessionId: active.session.id,
+        type: 'ROSC',
+        at: now,
+        payload: {},
+        seq,
+      })),
+
+    undoLastEvent: () =>
+      persistActiveEvent((active, seq, now) =>
+        createUndoEvent(active.state, { id: createId(), at: now, seq })
+      ),
+
+    endSession: (outcome) =>
+      persistActiveEvent(
+        (active, seq, now) => ({
+          id: createId(),
+          sessionId: active.session.id,
+          type: 'END',
+          at: now,
+          payload: { outcome },
+          seq,
+        }),
+        { clearActiveAfter: true }
+      ),
+
+    clearStartError: () => set({ startError: null }),
+    clearActionError: () => set({ actionError: null }),
+  };
+});

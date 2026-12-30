@@ -3,6 +3,23 @@ import type { AdrenalineReminder } from '../domain/reminders';
 import { formatDuration } from './format';
 import { strings } from './strings.ar';
 
+/** Returns a positive integer joule value, or null for empty/invalid input. */
+export function parseCustomEnergy(input: string): number | null {
+  const trimmed = input.trim();
+  if (!/^\d+$/.test(trimmed)) {
+    return null;
+  }
+  const value = Number.parseInt(trimmed, 10);
+  return Number.isSafeInteger(value) && value > 0 ? value : null;
+}
+
+export const quickShockEnergies: readonly number[] = Array.from(
+  new Set([
+    protocol.defibrillation.biphasic.exampleEnergyJ.min,
+    protocol.defibrillation.biphasic.exampleEnergyJ.max,
+  ])
+);
+
 export type AdrenalineTone = 'neutral' | 'due' | 'danger';
 
 export type AdrenalineView = {

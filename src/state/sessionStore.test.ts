@@ -240,6 +240,122 @@ describe('sessionStore', () => {
     expect(useSessionStore.getState().activeSession?.state.events).toHaveLength(1);
   });
 
+  it('logs rhythm, shock with optional energy, and ROSC in order', async () => {
+    await useSessionStore.getState().initialize();
+    await useSessionStore.getState().startNewSession();
+
+    expect(await useSessionStore.getState().logRhythm('VF_PVT')).toBe(true);
+    expect(await useSessionStore.getState().logShock()).toBe(true);
+    expect(await useSessionStore.getState().logShock(200)).toBe(true);
+    expect(await useSessionStore.getState().logRosc()).toBe(true);
+
+    const activeSession = useSessionStore.getState().activeSession;
+    expect(activeSession?.storedEvents.map((event) => event.type)).toEqual([
+      'START',
+      'RHYTHM',
+      'SHOCK',
+      'SHOCK',
+      'ROSC',
+    ]);
+    expect(activeSession?.storedEvents.map((event) => event.seq)).toEqual([1, 2, 3, 4, 5]);
+    expect(activeSession?.storedEvents[1]).toMatchObject({
+      type: 'RHYTHM',
+      payload: { rhythm: 'VF_PVT' },
+    });
+    expect(activeSession?.storedEvents[2]).toMatchObject({ type: 'SHOCK', payload: {} });
+    expect(activeSession?.storedEvents[3]).toMatchObject({
+      type: 'SHOCK',
+      payload: { energyJ: 200 },
+    });
+    expect(activeSession?.storedEvents[4]).toMatchObject({ type: 'ROSC', payload: {} });
+
+    const restored = await restoreActiveSession(db);
+    expect(restored?.storedEvents.map((event) => event.type)).toEqual([
+      'START',
+      'RHYTHM',
+      'SHOCK',
+      'SHOCK',
+      'ROSC',
+    ]);
+  });
+
+  it('undoes the last active event with a VOID event and recalculates state', async () => {
+    await useSessionStore.getState().initialize();
+    await useSessionStore.getState().startNewSession();
+    await useSessionStore.getState().logShock(120);
+    await useSessionStore.getState().logRhythm('ASYSTOLE_PEA');
+
+    expect(await useSessionStore.getState().undoLastEvent()).toBe(true);
+
+    const activeSession = useSessionStore.getState().activeSession;
+    expect(activeSession?.storedEvents.map((event) => event.type)).toEqual([
+      'START',
+      'SHOCK',
+      'RHYTHM',
+      'VOID',
+    ]);
+    const voidEvent = activeSession?.storedEvents[3];
+    expect(voidEvent).toMatchObject({ type: 'VOID', seq: 4 });
+    expect(activeSession?.state.events.map((event) => event.type)).toEqual(['START', 'SHOCK']);
+    expect(activeSession?.state.voidedEventIds).toEqual([activeSession?.storedEvents[2].id]);
+
+    expect(await useSessionStore.getState().undoLastEvent()).toBe(true);
+    expect(await useSessionStore.getState().undoLastEvent()).toBe(false);
+
+    const afterUndo = useSessionStore.getState().activeSession;
+    expect(afterUndo?.state.events.map((event) => event.type)).toEqual(['START']);
+    expect(
+      afterUndo?.storedEvents.filter((event) => event.type === 'VOID')
+    ).toHaveLength(2);
+  });
+
+  it('ends the session with the chosen outcome and clears the active session', async () => {
+    await useSessionStore.getState().initialize();
+    await useSessionStore.getState().startNewSession();
+    const started = useSessionStore.getState().activeSession;
+    if (!started) {
+      throw new Error('Expected an active session.');
+    }
+
+    expect(await useSessionStore.getState().endSession('TRANSFERRED')).toBe(true);
+
+    expect(useSessionStore.getState().activeSession).toBeNull();
+    expect(await restoreActiveSession(db)).toBeNull();
+
+    const row = await db.getFirstAsync<{ endedAt: number | null; outcome: string | null }>(
+      'SELECT endedAt, outcome FROM sessions WHERE id = ?',
+      [started.session.id]
+    );
+    expect(row?.outcome).toBe('TRANSFERRED');
+    expect(typeof row?.endedAt).toBe('number');
+
+    const endEvent = await db.getFirstAsync<{ type: string; payload: string }>(
+      "SELECT type, payload FROM events WHERE sessionId = ? AND type = 'END'",
+      [started.session.id]
+    );
+    expect(endEvent?.type).toBe('END');
+    expect(JSON.parse(endEvent?.payload ?? '{}')).toEqual({ outcome: 'TRANSFERRED' });
+
+    expect(await useSessionStore.getState().logAdrenaline()).toBe(false);
+  });
+
+  it('does not save a second END when end is triggered twice quickly', async () => {
+    await useSessionStore.getState().initialize();
+    await useSessionStore.getState().startNewSession();
+
+    const first = useSessionStore.getState().endSession('ROSC');
+    const second = useSessionStore.getState().endSession('STOPPED');
+
+    expect(await second).toBe(false);
+    expect(await first).toBe(true);
+
+    const row = await db.getFirstAsync<{ count: number }>(
+      "SELECT COUNT(*) AS count FROM events WHERE type = 'END'",
+      []
+    );
+    expect(row?.count).toBe(1);
+  });
+
   it('reports initialization errors and can retry', async () => {
     openAppDatabaseMock.mockRejectedValueOnce(new Error('disk full'));
 
