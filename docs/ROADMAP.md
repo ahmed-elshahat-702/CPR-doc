@@ -14,7 +14,7 @@ Exit: app runs on a real Android phone.
 Exit: all clinical table rows tested.
 
 ## Phase 2 — Core session
-- [ ] T2.1 SQLite repository and restore
+- [x] T2.1 SQLite repository and restore
 - [ ] T2.2 Start screen
 - [ ] T2.3 Live screen: total, cycle, adrenaline
 - [ ] T2.4 Rhythm, shock, undo, end
