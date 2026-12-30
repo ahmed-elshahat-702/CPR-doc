@@ -5,10 +5,13 @@ import { protocol } from '../clinical/protocol';
 import { openAppDatabase } from '../data/database';
 import type { Database } from '../data/migrations';
 import {
+  appendEvent as saveEvent,
   restoreActiveSession,
   startSession as saveNewSession,
   type LoadedSession,
 } from '../data/sessionRepository';
+import type { EpinephrineEvent } from '../domain/events';
+import { applyEvent } from '../domain/reducer';
 import { createId } from './ids';
 
 export type AppStatus = 'idle' | 'loading' | 'ready' | 'error';
@@ -20,8 +23,11 @@ type SessionStore = {
   activeSession: LoadedSession | null;
   isStarting: boolean;
   startError: string | null;
+  isSavingEvent: boolean;
+  actionError: string | null;
   initialize: () => Promise<void>;
   startNewSession: () => Promise<boolean>;
+  logAdrenaline: () => Promise<boolean>;
   clearStartError: () => void;
 };
 
@@ -32,6 +38,8 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
   activeSession: null,
   isStarting: false,
   startError: null,
+  isSavingEvent: false,
+  actionError: null,
 
   initialize: async () => {
     const currentStatus = get().status;
@@ -79,6 +87,51 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
       return false;
     } finally {
       set({ isStarting: false });
+    }
+  },
+
+  logAdrenaline: async () => {
+    const { db, activeSession, status, isSavingEvent } = get();
+    if (status !== 'ready' || !db || !activeSession || isSavingEvent) {
+      return false;
+    }
+    if (activeSession.session.endedAt !== null) {
+      return false;
+    }
+
+    const lastStored = activeSession.storedEvents[activeSession.storedEvents.length - 1];
+    const event: EpinephrineEvent = {
+      id: createId(),
+      sessionId: activeSession.session.id,
+      type: 'EPINEPHRINE',
+      at: Date.now(),
+      payload: { doseMg: protocol.epinephrine.doseMg },
+      seq: (lastStored?.seq ?? 0) + 1,
+    };
+
+    set({ isSavingEvent: true, actionError: null });
+    try {
+      await saveEvent(db, event);
+
+      const latest = get().activeSession;
+      if (latest && latest.session.id === event.sessionId) {
+        const storedEvents = [...latest.storedEvents, event];
+        set({
+          activeSession: {
+            ...latest,
+            storedEvents,
+            state: applyEvent(latest.state, event),
+          },
+        });
+      }
+      return true;
+    } catch (error) {
+      set({
+        actionError: error instanceof Error ? error.message : String(error),
+      });
+      return false;
+    } finally {
+      set({ isSavingEvent: false });
     }
   },
 

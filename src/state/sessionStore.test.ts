@@ -6,7 +6,11 @@ import type { SQLiteBindParams, SQLiteRunResult } from 'expo-sqlite';
 
 import { openAppDatabase } from '../data/database';
 import { initializeDatabase, type Database } from '../data/migrations';
-import { restoreActiveSession, startSession } from '../data/sessionRepository';
+import {
+  appendEvent,
+  restoreActiveSession,
+  startSession,
+} from '../data/sessionRepository';
 import { useSessionStore } from './sessionStore';
 
 jest.mock('../data/database', () => ({
@@ -67,6 +71,8 @@ const emptyStoreState = {
   activeSession: null,
   isStarting: false,
   startError: null,
+  isSavingEvent: false,
+  actionError: null,
 };
 
 describe('sessionStore', () => {
@@ -153,6 +159,85 @@ describe('sessionStore', () => {
       []
     );
     expect(count?.count).toBe(1);
+  });
+
+  it('saves adrenaline to SQLite before updating the screen state', async () => {
+    await useSessionStore.getState().initialize();
+    await useSessionStore.getState().startNewSession();
+    const started = useSessionStore.getState().activeSession;
+
+    const saved = await useSessionStore.getState().logAdrenaline();
+    expect(saved).toBe(true);
+
+    const activeSession = useSessionStore.getState().activeSession;
+    expect(activeSession?.storedEvents).toHaveLength(2);
+    expect(activeSession?.storedEvents[1]).toMatchObject({
+      sessionId: started?.session.id,
+      type: 'EPINEPHRINE',
+      payload: { doseMg: 1 },
+      seq: 2,
+    });
+    expect(activeSession?.storedEvents[1].at).toBeGreaterThanOrEqual(
+      started?.session.startedAt ?? 0
+    );
+    expect(activeSession?.state.events).toHaveLength(2);
+    expect(activeSession?.state.events[1]).toEqual(activeSession?.storedEvents[1]);
+
+    const restored = await restoreActiveSession(db);
+    expect(restored?.storedEvents).toHaveLength(2);
+    expect(restored?.storedEvents[1]).toMatchObject({
+      type: 'EPINEPHRINE',
+      payload: { doseMg: 1 },
+      seq: 2,
+    });
+  });
+
+  it('logs only one adrenaline dose when the button is pressed twice quickly', async () => {
+    await useSessionStore.getState().initialize();
+    await useSessionStore.getState().startNewSession();
+
+    const first = useSessionStore.getState().logAdrenaline();
+    const second = useSessionStore.getState().logAdrenaline();
+
+    expect(await second).toBe(false);
+    expect(await first).toBe(true);
+
+    const activeSession = useSessionStore.getState().activeSession;
+    const adrenalineEvents = activeSession?.storedEvents.filter(
+      (event) => event.type === 'EPINEPHRINE'
+    );
+    expect(adrenalineEvents).toHaveLength(1);
+
+    const row = await db.getFirstAsync<{ count: number }>(
+      "SELECT COUNT(*) AS count FROM events WHERE type = 'EPINEPHRINE'",
+      []
+    );
+    expect(row?.count).toBe(1);
+  });
+
+  it('does not update the screen when saving the event fails', async () => {
+    await useSessionStore.getState().initialize();
+    await useSessionStore.getState().startNewSession();
+    const started = useSessionStore.getState().activeSession;
+    if (!started) {
+      throw new Error('Expected an active session.');
+    }
+
+    await appendEvent(db, {
+      id: 'end-out-of-band',
+      sessionId: started.session.id,
+      type: 'END',
+      at: started.session.startedAt + 10_000,
+      payload: { outcome: 'STOPPED' },
+      seq: 2,
+    });
+
+    const saved = await useSessionStore.getState().logAdrenaline();
+    expect(saved).toBe(false);
+    expect(useSessionStore.getState().actionError).toBeTruthy();
+    expect(useSessionStore.getState().isSavingEvent).toBe(false);
+    expect(useSessionStore.getState().activeSession?.storedEvents).toHaveLength(1);
+    expect(useSessionStore.getState().activeSession?.state.events).toHaveLength(1);
   });
 
   it('reports initialization errors and can retry', async () => {

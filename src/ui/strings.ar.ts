@@ -26,8 +26,29 @@ export const strings = {
     continueButton: 'كمّل الجلسة',
   },
   live: {
-    title: 'الجلسة شغالة',
-    placeholder: 'شاشة الإنعاش الكاملة لسه بتتجهز.',
+    totalLabel: 'الوقت الكلي',
+    cycleRemainingLabel: 'فحص الـ rhythm وتبديل الـ compressor بعد',
+    cycleDueLabel: 'حان وقت فحص الـ rhythm وتبديل الـ compressor',
+    roscDetail: 'التذكيرات متوقفة بعد ROSC.',
+    lastEvent: 'آخر تسجيل',
+    saveError: 'تعذّر حفظ الإجراء. جرّب تاني.',
+  },
+  adrenaline: {
+    hiddenTitle: 'Adrenaline',
+    hiddenNoDoses: 'لسه مفيش جرعة مسجلة.',
+    hiddenWithDoses: (count: number) => `مفيش تنبيه دلوقتي. عدد الجرعات: ${count}.`,
+    dueTitle: 'Adrenaline مستحقة',
+    dueDetail: (count: number) => `مفيش جرعة مسجلة لسه. عدد الجرعات: ${count}.`,
+    neutralTitle: 'من آخر جرعة',
+    neutralDetail: (count: number) => `عرض هادي من غير تنبيه. عدد الجرعات: ${count}.`,
+    windowTitle: 'النافذة مفتوحة',
+    windowDetail: (fromMinutes: number, toMinutes: number, count: number) =>
+      `من آخر جرعة (النافذة ${fromMinutes} لـ ${toMinutes} دقايق). عدد الجرعات: ${count}.`,
+    overdueTitle: 'Adrenaline متأخرة',
+    overdueDetail: (fromMinutes: number, toMinutes: number, count: number) =>
+      `بعد النافذة (${fromMinutes} لـ ${toMinutes} دقايق). عدد الجرعات: ${count}.`,
+    logButtonPrefix: 'سجّل: اتعطت',
+    logUnit: 'mg',
   },
   events: {
     start: 'بداية الجلسة',
