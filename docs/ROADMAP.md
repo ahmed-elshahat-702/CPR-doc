@@ -10,7 +10,7 @@ Exit: app runs on a real Android phone.
 ## Phase 1 — Domain logic (no UI)
 - [x] T1.1 protocol.ts from CLINICAL_RULES
 - [x] T1.2 Event types, reducer, undo
-- [ ] T1.3 Timer and reminder selectors with tests
+- [x] T1.3 Timer and reminder selectors with tests
 Exit: all clinical table rows tested.
 
 ## Phase 2 — Core session
