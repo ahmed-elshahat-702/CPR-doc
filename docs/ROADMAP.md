@@ -3,7 +3,7 @@
 Order matters: finish and review each phase before the next. No dates; move when the exit test passes.
 
 ## Phase 0 — Setup
-- [ ] T0.1 Expo project, TypeScript strict, lint, Jest
+- [x] T0.1 Expo project, TypeScript strict, lint, Jest
 - [ ] T0.2 RTL, theme, font, Arabic strings
 Exit: app runs on a real Android phone.
 
