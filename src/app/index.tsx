@@ -1,98 +1,132 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { strings } from '@/ui/strings.ar';
+import { colors, fontNames, layout, radius } from '@/ui/theme';
 
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
+export default function IndexScreen() {
   return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
-  );
-}
+    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+      <View style={styles.content}>
+        <View style={styles.header}>
+          <Text style={styles.appName}>{strings.app.name}</Text>
+          <Text style={styles.title}>{strings.setup.title}</Text>
+          <Text style={styles.hint}>{strings.setup.hint}</Text>
+        </View>
 
-export default function HomeScreen() {
-  return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
+        <View style={styles.card}>
+          <View style={styles.row}>
+            <Text style={styles.label}>{strings.setup.totalTime}</Text>
+            <Text style={styles.timer}>{strings.setup.timerSample}</Text>
+          </View>
 
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
+          <View style={styles.divider} />
 
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
+          <Text style={styles.boldSample}>{strings.setup.boldSample}</Text>
+          <Text style={styles.semiBoldSample}>{strings.setup.semiBoldSample}</Text>
+          <Text style={styles.regularSample}>{strings.setup.regularSample}</Text>
+        </View>
 
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
+        <View style={styles.swatches} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <View style={[styles.swatch, { backgroundColor: colors.danger }]} />
+          <View style={[styles.swatch, { backgroundColor: colors.due }]} />
+          <View style={[styles.swatch, { backgroundColor: colors.success }]} />
+        </View>
+      </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  screen: {
     flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
+    backgroundColor: colors.bg,
   },
-  safeArea: {
+  content: {
     flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
+    paddingHorizontal: layout.screenPadding,
+    paddingVertical: 28,
+    gap: 14,
   },
-  heroSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
+  header: {
+    gap: 8,
+  },
+  appName: {
+    color: colors.muted,
+    fontFamily: fontNames.semiBold,
+    fontSize: 16,
+    textAlign: 'right',
   },
   title: {
-    textAlign: 'center',
+    color: colors.text,
+    fontFamily: fontNames.bold,
+    fontSize: 30,
+    textAlign: 'right',
   },
-  code: {
-    textTransform: 'uppercase',
+  hint: {
+    color: colors.muted,
+    fontFamily: fontNames.regular,
+    fontSize: 16,
+    lineHeight: 24,
+    textAlign: 'right',
   },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
+  card: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.card,
+    padding: 16,
+    gap: 10,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  label: {
+    color: colors.text,
+    fontFamily: fontNames.regular,
+    fontSize: 18,
+    textAlign: 'right',
+  },
+  timer: {
+    color: colors.text,
+    fontFamily: fontNames.bold,
+    fontSize: 32,
+    fontVariant: ['tabular-nums'],
+    writingDirection: 'ltr',
+  },
+  divider: {
+    height: 1,
+    backgroundColor: colors.button,
+    marginVertical: 4,
+  },
+  boldSample: {
+    color: colors.text,
+    fontFamily: fontNames.bold,
+    fontSize: 24,
+    textAlign: 'right',
+  },
+  semiBoldSample: {
+    color: colors.text,
+    fontFamily: fontNames.semiBold,
+    fontSize: 18,
+    textAlign: 'right',
+  },
+  regularSample: {
+    color: colors.muted,
+    fontFamily: fontNames.regular,
+    fontSize: 16,
+    lineHeight: 24,
+    textAlign: 'right',
+  },
+  swatches: {
+    flexDirection: 'row',
+    gap: layout.gap,
+    marginTop: 'auto',
+  },
+  swatch: {
+    flex: 1,
+    height: 12,
+    borderRadius: radius.button,
   },
 });
