@@ -1,0 +1,40 @@
+# Plan and roadmap
+
+Order matters: finish and review each phase before the next. No dates; move when the exit test passes.
+
+## Phase 0 — Setup
+- [ ] T0.1 Expo project, TypeScript strict, lint, Jest
+- [ ] T0.2 RTL, theme, font, Arabic strings
+Exit: app runs on a real Android phone.
+
+## Phase 1 — Domain logic (no UI)
+- [ ] T1.1 protocol.ts from CLINICAL_RULES
+- [ ] T1.2 Event types, reducer, undo
+- [ ] T1.3 Timer and reminder selectors with tests
+Exit: all clinical table rows tested.
+
+## Phase 2 — Core session
+- [ ] T2.1 SQLite repository and restore
+- [ ] T2.2 Start screen
+- [ ] T2.3 Live screen: total, cycle, adrenaline
+- [ ] T2.4 Rhythm, shock, undo, end
+Exit: full session survives killing the app.
+
+## Phase 3 — Full features
+- [ ] T3.1 Drugs, airway, Hs and Ts
+- [ ] T3.2 Metronome, haptics, notifications, keep-awake
+- [ ] T3.3 Report, PDF, history, settings
+Exit: every PRD feature passes.
+
+## Phase 4 — Validation
+- [ ] T4.1 Clinical reviewer signs off
+- [ ] T4.2 Mannequin drills with at least 5 staff; record problems
+- [ ] T4.3 Fix and retest
+Exit: release gates in TESTING.md.
+
+## Phase 5 — Release
+- [ ] T5.1 Privacy policy, disclaimer, store listing
+- [ ] T5.2 Hospital approval, closed beta
+
+## Later (not now)
+Pediatric mode, iOS polish, English UI, team sharing, debrief statistics.
