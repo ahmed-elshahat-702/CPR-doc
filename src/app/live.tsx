@@ -2,7 +2,16 @@ import { setAudioModeAsync, useAudioPlayer } from 'expo-audio';
 import { Redirect } from 'expo-router';
 import { useKeepAwake } from 'expo-keep-awake';
 import { useEffect, useRef, useState } from 'react';
-import { AppState, BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  AppState,
+  BackHandler,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type LayoutChangeEvent,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { LoadedSession } from '@/data/sessionRepository';
@@ -106,6 +115,7 @@ function LiveSessionView({ activeSession }: { activeSession: LoadedSession }) {
 
   const [sheet, setSheet] = useState<SheetKind>(null);
   const [clockWarning, setClockWarning] = useState(session.clockBackwardsAt !== null);
+  const [availableHeight, setAvailableHeight] = useState<number | null>(null);
   const now = useNow();
   const alertPlayer = useAudioPlayer(ALERT_SOUND);
   const metronomePlayer = useAudioPlayer(METRONOME_SOUND);
@@ -162,6 +172,16 @@ function LiveSessionView({ activeSession }: { activeSession: LoadedSession }) {
   const lastEventAt = lastEvent ? lastEvent.at : session.startedAt;
   const canUndo = getLastUndoableEvent(state) !== null;
   const logLabel = buildAdrenalineLogLabel();
+
+  // Shorter phones (and larger safe areas) need tighter spacing so the bottom
+  // actions stay above the system navigation bar. Touch targets stay >= 56.
+  const isCompact = availableHeight !== null && availableHeight < 820;
+  const handleLayout = (event: LayoutChangeEvent) => {
+    const nextHeight = event.nativeEvent.layout.height;
+    setAvailableHeight((current) =>
+      current !== null && Math.abs(current - nextHeight) < 1 ? current : nextHeight
+    );
+  };
 
   const toneTextStyle = adrenalineView.tone === 'due' ? styles.dueText : styles.lightText;
   const toneDetailStyle =
@@ -322,7 +342,10 @@ function LiveSessionView({ activeSession }: { activeSession: LoadedSession }) {
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
-      <View style={styles.content}>
+      <View
+        style={[styles.content, isCompact && styles.contentCompact]}
+        onLayout={handleLayout}
+      >
         <View style={styles.totalRow}>
           <View style={styles.totalColumn}>
             <View style={styles.totalInfo}>
@@ -360,66 +383,120 @@ function LiveSessionView({ activeSession }: { activeSession: LoadedSession }) {
           </Pressable>
         </View>
 
-        {clockBackwardsFlagged ? (
-          <View style={styles.clockWarning} accessibilityRole="alert">
-            <Text style={styles.clockWarningText}>{strings.live.clockBackwards}</Text>
-          </View>
-        ) : null}
-
-        {cycle ? (
-          <View style={[styles.cycleCard, cycle.isDue && styles.dueCard]}>
-            <Text style={[styles.cycleLabel, cycle.isDue && styles.dueText]}>
-              {cycle.isDue ? strings.live.cycleDueLabel : strings.live.cycleRemainingLabel}
-            </Text>
-            <Text style={[styles.cycleTime, cycle.isDue && styles.dueText]}>
-              {formatDuration(cycle.remainingSeconds)}
-            </Text>
-          </View>
-        ) : (
-          <View style={styles.cycleCard}>
-            <Text style={styles.cycleLabel}>
-              {rosc ? strings.live.roscDetail : strings.live.cycleRemainingLabel}
-            </Text>
-            <Text style={styles.cycleStopped}>{rosc ? strings.events.rosc : '--:--'}</Text>
-          </View>
-        )}
-
-        <View
-          style={[
-            styles.adrenalineCard,
-            adrenalineView.tone === 'due' && styles.dueCard,
-            adrenalineView.tone === 'danger' && styles.dangerCard,
+        <ScrollView
+          style={styles.body}
+          contentContainerStyle={[
+            styles.bodyContent,
+            isCompact && styles.bodyContentCompact,
           ]}
+          showsVerticalScrollIndicator={false}
         >
-          <View style={styles.adrenalineHeader}>
-            <Text style={[styles.adrenalineTitle, toneTextStyle]}>{adrenalineView.title}</Text>
-            <Text style={[styles.adrenalineTime, toneTextStyle]}>{adrenalineView.timer}</Text>
-          </View>
-          <Text style={[styles.adrenalineDetail, toneDetailStyle]}>
-            {adrenalineView.detail}
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={logLabel}
-            accessibilityState={{ disabled: isSavingEvent, busy: isSavingEvent }}
-            disabled={isSavingEvent}
-            onPress={() => {
-              triggerTapHaptic();
-              void logAdrenaline();
-            }}
-            style={({ pressed }) => [
-              styles.adrenalineButton,
-              adrenalineView.tone !== 'neutral' && styles.darkButton,
-              pressed && !isSavingEvent && styles.pressed,
-              isSavingEvent && styles.disabled,
+          {clockBackwardsFlagged ? (
+            <View style={styles.clockWarning} accessibilityRole="alert">
+              <Text style={styles.clockWarningText}>{strings.live.clockBackwards}</Text>
+            </View>
+          ) : null}
+
+          {cycle ? (
+            <View
+              style={[
+                styles.cycleCard,
+                isCompact && styles.cycleCardCompact,
+                cycle.isDue && styles.dueCard,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.cycleLabel,
+                  isCompact && styles.cycleLabelCompact,
+                  cycle.isDue && styles.dueText,
+                ]}
+              >
+                {cycle.isDue ? strings.live.cycleDueLabel : strings.live.cycleRemainingLabel}
+              </Text>
+              <Text
+                style={[
+                  styles.cycleTime,
+                  isCompact && styles.cycleTimeCompact,
+                  cycle.isDue && styles.dueText,
+                ]}
+              >
+                {formatDuration(cycle.remainingSeconds)}
+              </Text>
+            </View>
+          ) : (
+            <View style={[styles.cycleCard, isCompact && styles.cycleCardCompact]}>
+              <Text style={[styles.cycleLabel, isCompact && styles.cycleLabelCompact]}>
+                {rosc ? strings.live.roscDetail : strings.live.cycleRemainingLabel}
+              </Text>
+              <Text
+                style={[styles.cycleStopped, isCompact && styles.cycleStoppedCompact]}
+              >
+                {rosc ? strings.events.rosc : '--:--'}
+              </Text>
+            </View>
+          )}
+
+          <View
+            style={[
+              styles.adrenalineCard,
+              isCompact && styles.adrenalineCardCompact,
+              adrenalineView.tone === 'due' && styles.dueCard,
+              adrenalineView.tone === 'danger' && styles.dangerCard,
             ]}
           >
-            <Text style={styles.adrenalineButtonText}>{logLabel}</Text>
-          </Pressable>
-        </View>
+            <View style={styles.adrenalineHeader}>
+              <Text
+                style={[
+                  styles.adrenalineTitle,
+                  isCompact && styles.adrenalineTitleCompact,
+                  toneTextStyle,
+                ]}
+              >
+                {adrenalineView.title}
+              </Text>
+              <Text
+                style={[
+                  styles.adrenalineTime,
+                  isCompact && styles.adrenalineTimeCompact,
+                  toneTextStyle,
+                ]}
+              >
+                {adrenalineView.timer}
+              </Text>
+            </View>
+            <Text
+              style={[
+                styles.adrenalineDetail,
+                isCompact && styles.adrenalineDetailCompact,
+                toneDetailStyle,
+              ]}
+            >
+              {adrenalineView.detail}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={logLabel}
+              accessibilityState={{ disabled: isSavingEvent, busy: isSavingEvent }}
+              disabled={isSavingEvent}
+              onPress={() => {
+                triggerTapHaptic();
+                void logAdrenaline();
+              }}
+              style={({ pressed }) => [
+                styles.adrenalineButton,
+                isCompact && styles.adrenalineButtonCompact,
+                adrenalineView.tone !== 'neutral' && styles.darkButton,
+                pressed && !isSavingEvent && styles.pressed,
+                isSavingEvent && styles.disabled,
+              ]}
+            >
+              <Text style={styles.adrenalineButtonText}>{logLabel}</Text>
+            </Pressable>
+          </View>
 
-        <View style={styles.actionGrid}>
-          <View style={styles.actionRow}>
+          <View style={[styles.actionGrid, isCompact && styles.actionGridCompact]}>
+            <View style={[styles.actionRow, isCompact && styles.actionRowCompact]}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={
@@ -459,7 +536,7 @@ function LiveSessionView({ activeSession }: { activeSession: LoadedSession }) {
               <Text style={styles.actionText}>{strings.live.actions.rhythm}</Text>
             </Pressable>
           </View>
-          <View style={styles.actionRow}>
+          <View style={[styles.actionRow, isCompact && styles.actionRowCompact]}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={
@@ -502,7 +579,7 @@ function LiveSessionView({ activeSession }: { activeSession: LoadedSession }) {
               <Text style={styles.actionText}>{strings.live.actions.airway}</Text>
             </Pressable>
           </View>
-          <View style={styles.actionRow}>
+          <View style={[styles.actionRow, isCompact && styles.actionRowCompact]}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={strings.live.actions.causes}
@@ -537,16 +614,15 @@ function LiveSessionView({ activeSession }: { activeSession: LoadedSession }) {
               </Text>
             </Pressable>
           </View>
-        </View>
+          </View>
 
-        {actionError && sheet === null ? (
-          <Text style={styles.errorText}>{strings.live.saveError}</Text>
-        ) : null}
-        {settingsError && sheet === null ? (
-          <Text style={styles.errorText}>{strings.settings.saveError}</Text>
-        ) : null}
-
-        <View style={styles.spacer} />
+          {actionError && sheet === null ? (
+            <Text style={styles.errorText}>{strings.live.saveError}</Text>
+          ) : null}
+          {settingsError && sheet === null ? (
+            <Text style={styles.errorText}>{strings.settings.saveError}</Text>
+          ) : null}
+        </ScrollView>
 
         <View style={styles.lastEventRow}>
           <Text style={styles.lastEventLabel} numberOfLines={1}>
@@ -673,6 +749,20 @@ const styles = StyleSheet.create({
     paddingVertical: 28,
     gap: 14,
   },
+  contentCompact: {
+    paddingVertical: 16,
+    gap: 10,
+  },
+  body: {
+    flex: 1,
+  },
+  bodyContent: {
+    gap: 14,
+    paddingBottom: 4,
+  },
+  bodyContentCompact: {
+    gap: 10,
+  },
   totalRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -768,6 +858,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
   },
+  cycleCardCompact: {
+    padding: 10,
+    gap: 0,
+  },
+  cycleLabelCompact: {
+    fontSize: 15,
+    lineHeight: 21,
+  },
+  cycleTimeCompact: {
+    fontSize: 60,
+    lineHeight: 70,
+  },
+  cycleStoppedCompact: {
+    fontSize: 40,
+    lineHeight: 48,
+  },
   cycleLabel: {
     color: colors.muted,
     fontFamily: fontNames.regular,
@@ -810,6 +916,24 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
     padding: 16,
     gap: 8,
+  },
+  adrenalineCardCompact: {
+    padding: 12,
+    gap: 4,
+  },
+  adrenalineTitleCompact: {
+    fontSize: 18,
+  },
+  adrenalineTimeCompact: {
+    fontSize: 24,
+  },
+  adrenalineDetailCompact: {
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  adrenalineButtonCompact: {
+    minHeight: 56,
+    paddingVertical: 8,
   },
   adrenalineHeader: {
     flexDirection: 'row',
@@ -857,9 +981,15 @@ const styles = StyleSheet.create({
   actionGrid: {
     gap: 10,
   },
+  actionGridCompact: {
+    gap: 8,
+  },
   actionRow: {
     flexDirection: 'row',
     gap: 10,
+  },
+  actionRowCompact: {
+    gap: 8,
   },
   actionButton: {
     flex: 1,

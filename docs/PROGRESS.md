@@ -4,6 +4,7 @@ Current phase: 4
 - [ ] T4.1 Clinical reviewer signs off — review packet ready in `docs/CLINICAL_REVIEW.md` (all values, reminder rows and product choices to check); status stays `NOT REVIEWED` / `NOT SIGNED` until a qualified reviewer fills and signs it and `docs/CLINICAL_RULES.md`.
 - [ ] T4.2 Mannequin drills — device checks, three scripted scenarios, observer sheet, problem log and staff log ready in `docs/DRILLS.md`; needs at least 5 staff and a real Android phone.
 - [ ] T4.3 Fix and retest — fix/retest log section is prepared in `docs/DRILLS.md`; starts after the drills record real problems.
+- Pre-drill layout fix (reported on a real phone): the Live screen middle section (cycle card, adrenaline card, action grid) now scrolls inside a `ScrollView` while the total/time row, last event row and bottom `تراجع` / `إنهاء` buttons stay pinned inside the safe area; screens shorter than 820 pt use compact paddings and a smaller cycle timer (touch targets stay ≥56 pt) so every action is reachable without scrolling on medium phones.
 ## Done
 - [x] T0.1 Expo project, TypeScript strict, lint, Jest — `typecheck`, `lint`, `test` scripts working; sanity test passes.
 - [x] T0.2 RTL, theme, font, Arabic strings — forced RTL via `expo-localization` + `LocaleProvider`, dark theme tokens from DESIGN, offline IBM Plex Sans Arabic (400/600/700), `src/ui/strings.ar.ts`; starter screens replaced by a temporary setup screen.
