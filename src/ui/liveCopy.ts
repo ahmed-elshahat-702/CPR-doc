@@ -1,6 +1,7 @@
 import { protocol } from '../clinical/protocol';
 import type { AntiarrhythmicDrug, DoseNumber, ReversibleCauseId } from '../domain/events';
 import type { AdrenalineReminder } from '../domain/reminders';
+import type { CompressionMode } from '../domain/selectors';
 import { formatDuration } from './format';
 import { strings } from './strings.ar';
 
@@ -147,4 +148,10 @@ export function buildAdrenalineView(reminder: AdrenalineReminder): AdrenalineVie
 
 export function buildAdrenalineLogLabel(): string {
   return `${strings.adrenaline.logButtonPrefix} ${protocol.epinephrine.doseMg} ${strings.adrenaline.logUnit}`;
+}
+
+export function getCompressionModeLabel(mode: CompressionMode): string {
+  return mode === 'CONTINUOUS'
+    ? strings.settings.compressionContinuous
+    : strings.settings.compression30_2;
 }

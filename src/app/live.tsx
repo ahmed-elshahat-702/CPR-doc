@@ -20,6 +20,7 @@ import { getAdrenalineReminder, getAntiarrhythmicReminder } from '@/domain/remin
 import {
   countShocks,
   getCheckedCauseIds,
+  getCompressionMode,
   getCycleTimer,
   getElapsedSeconds,
   getSecondsSinceLastEpinephrine,
@@ -37,7 +38,12 @@ import { useSettingsStore } from '@/state/settingsStore';
 import { useNow } from '@/state/useNow';
 import { getEventLabel } from '@/ui/eventLabels';
 import { formatDuration } from '@/ui/format';
-import { buildAdrenalineLogLabel, buildAdrenalineView, toggleCauseId } from '@/ui/liveCopy';
+import {
+  buildAdrenalineLogLabel,
+  buildAdrenalineView,
+  getCompressionModeLabel,
+  toggleCauseId,
+} from '@/ui/liveCopy';
 import {
   AirwaySheet,
   AntiarrhythmicSheet,
@@ -92,6 +98,7 @@ function LiveSessionView({ activeSession }: { activeSession: LoadedSession }) {
   const metronomeSound = useSettingsStore((state) => state.metronomeSound);
   const alertSound = useSettingsStore((state) => state.alertSound);
   const vibration = useSettingsStore((state) => state.vibration);
+  const preferredCompressionMode = useSettingsStore((state) => state.compressionMode);
   const isSavingSetting = useSettingsStore((state) => state.isSaving);
   const settingsError = useSettingsStore((state) => state.error);
   const setMetronomeSound = useSettingsStore((state) => state.setMetronomeSound);
@@ -144,6 +151,9 @@ function LiveSessionView({ activeSession }: { activeSession: LoadedSession }) {
   const shockCount = countShocks(state);
   const considerAntiarrhythmic = getAntiarrhythmicReminder(state).status === 'consider';
   const checkedCauseIds = getCheckedCauseIds(state);
+  const compressionModeLabel = getCompressionModeLabel(
+    getCompressionMode(state, preferredCompressionMode)
+  );
   const adrenalineView = buildAdrenalineView(getAdrenalineReminder(state, now));
   const adrenalineElapsed = getSecondsSinceLastEpinephrine(state, now);
   const sheetAdrenalineTime =
@@ -314,9 +324,19 @@ function LiveSessionView({ activeSession }: { activeSession: LoadedSession }) {
     <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
       <View style={styles.content}>
         <View style={styles.totalRow}>
-          <View style={styles.totalInfo}>
-            <Text style={styles.totalLabel}>{strings.live.totalLabel}</Text>
-            <Text style={styles.totalTime}>{totalTime}</Text>
+          <View style={styles.totalColumn}>
+            <View style={styles.totalInfo}>
+              <Text style={styles.totalLabel}>{strings.live.totalLabel}</Text>
+              <Text style={styles.totalTime}>{totalTime}</Text>
+            </View>
+            <View
+              accessible
+              accessibilityLabel={`${strings.settings.compressions}: ${compressionModeLabel}`}
+              style={styles.compressionRow}
+            >
+              <Text style={styles.compressionLabel}>{strings.settings.compressions}</Text>
+              <Text style={styles.compressionValue}>{compressionModeLabel}</Text>
+            </View>
           </View>
           <Pressable
             accessibilityRole="switch"
@@ -659,11 +679,34 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 12,
   },
+  totalColumn: {
+    flexShrink: 1,
+    gap: 2,
+  },
   totalInfo: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    flexShrink: 1,
+  },
+  compressionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  compressionLabel: {
+    color: colors.muted,
+    fontFamily: fontNames.regular,
+    fontSize: 13,
+    lineHeight: 18,
+    textAlign: 'right',
+  },
+  compressionValue: {
+    color: colors.text,
+    fontFamily: fontNames.bold,
+    fontSize: 13,
+    lineHeight: 18,
+    writingDirection: 'ltr',
+    fontVariant: ['tabular-nums'],
   },
   totalLabel: {
     color: colors.text,

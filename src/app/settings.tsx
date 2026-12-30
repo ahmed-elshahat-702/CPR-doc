@@ -7,6 +7,7 @@ import { protocol } from '@/clinical/protocol';
 import type { CompressionMode } from '@/domain/selectors';
 import { triggerTapHaptic } from '@/services/feedback';
 import { useSettingsStore } from '@/state/settingsStore';
+import { getCompressionModeLabel } from '@/ui/liveCopy';
 import { strings } from '@/ui/strings.ar';
 import { colors, fontNames, layout, radius } from '@/ui/theme';
 
@@ -82,10 +83,7 @@ export default function SettingsScreen() {
   const { min, max } = protocol.compressions.ratePerMinute;
   const canDecrease = !isSaving && metronomeRate > min;
   const canIncrease = !isSaving && metronomeRate < max;
-  const compressionModeLabel =
-    compressionMode === 'RATIO_30_2'
-      ? strings.settings.compression30_2
-      : strings.settings.compressionContinuous;
+  const compressionModeLabel = getCompressionModeLabel(compressionMode);
 
   const changeRate = (delta: number) => {
     if (isSaving) {

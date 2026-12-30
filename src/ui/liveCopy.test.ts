@@ -3,6 +3,7 @@ import {
   buildAdrenalineLogLabel,
   buildAdrenalineView,
   buildAntiarrhythmicOptions,
+  getCompressionModeLabel,
   parseCustomEnergy,
   parseEtco2,
   quickShockEnergies,
@@ -146,5 +147,10 @@ describe('drug and airway helpers', () => {
     expect(toggleCauseId(['hypoxia'], 'hypovolemia')).toEqual(['hypovolemia', 'hypoxia']);
     expect(toggleCauseId(['hypovolemia', 'hypoxia'], 'hypoxia')).toEqual(['hypovolemia']);
     expect(toggleCauseId(['hypoxia'], 'hypoxia')).toEqual([]);
+  });
+
+  it('labels the compression mode', () => {
+    expect(getCompressionModeLabel('RATIO_30_2')).toBe('30:2');
+    expect(getCompressionModeLabel('CONTINUOUS')).toBe('Continuous');
   });
 });
