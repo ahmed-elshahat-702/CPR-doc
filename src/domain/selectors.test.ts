@@ -2,6 +2,7 @@ import { protocol } from '../clinical/protocol';
 import type {
   AirwayEvent,
   AppEvent,
+  CauseCheckEvent,
   EndEvent,
   EpinephrineEvent,
   RhythmEvent,
@@ -13,6 +14,7 @@ import { createUndoEvent, reduceEvents, type SessionState } from './reducer';
 import {
   countEpinephrine,
   countShocks,
+  getCheckedCauseIds,
   getCompressionMode,
   getCycleTimer,
   getElapsedSeconds,
@@ -166,5 +168,29 @@ describe('selectors', () => {
     const undone = fold([...airwayEvents, undoAirway]);
     expect(hasAdvancedAirway(undone)).toBe(false);
     expect(getCompressionMode(undone)).toBe('RATIO_30_2');
+  });
+
+  it('returns the latest checked reversible causes snapshot and restores it after undo', () => {
+    const first: CauseCheckEvent = {
+      ...base(),
+      type: 'CAUSE_CHECK',
+      at: 10_000,
+      payload: { checkedCauseIds: ['hypoxia'] },
+    };
+    const second: CauseCheckEvent = {
+      ...base(),
+      type: 'CAUSE_CHECK',
+      at: 20_000,
+      payload: { checkedCauseIds: ['hypoxia', 'hypovolemia'] },
+    };
+    const events: AppEvent[] = [start(0), first, second];
+
+    let state = fold(events);
+    expect(getCheckedCauseIds(state)).toEqual(['hypoxia', 'hypovolemia']);
+    expect(getCheckedCauseIds(fold([start(0)]))).toEqual([]);
+
+    const undo = createUndoEvent(state, { id: 'void-1', at: 30_000, seq: 10 })!;
+    state = fold([...events, undo]);
+    expect(getCheckedCauseIds(state)).toEqual(['hypoxia']);
   });
 });

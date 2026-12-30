@@ -3,11 +3,19 @@ import { useEffect, useState } from 'react';
 import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import type { Outcome, Rhythm } from '@/domain/events';
+import type {
+  AirwayType,
+  AntiarrhythmicDrug,
+  DoseNumber,
+  Outcome,
+  ReversibleCauseId,
+  Rhythm,
+} from '@/domain/events';
 import { getLastUndoableEvent } from '@/domain/reducer';
-import { getAdrenalineReminder } from '@/domain/reminders';
+import { getAdrenalineReminder, getAntiarrhythmicReminder } from '@/domain/reminders';
 import {
   countShocks,
+  getCheckedCauseIds,
   getCycleTimer,
   getElapsedSeconds,
   getSecondsSinceLastEpinephrine,
@@ -17,12 +25,19 @@ import { useSessionStore } from '@/state/sessionStore';
 import { useNow } from '@/state/useNow';
 import { getEventLabel } from '@/ui/eventLabels';
 import { formatDuration } from '@/ui/format';
-import { buildAdrenalineLogLabel, buildAdrenalineView } from '@/ui/liveCopy';
-import { EndSheet, RhythmSheet, ShockSheet } from '@/ui/liveSheets';
+import { buildAdrenalineLogLabel, buildAdrenalineView, toggleCauseId } from '@/ui/liveCopy';
+import {
+  AirwaySheet,
+  AntiarrhythmicSheet,
+  CausesScreen,
+  EndSheet,
+  RhythmSheet,
+  ShockSheet,
+} from '@/ui/liveSheets';
 import { strings } from '@/ui/strings.ar';
 import { colors, fontNames, layout, radius } from '@/ui/theme';
 
-type SheetKind = 'rhythm' | 'shock' | 'end' | null;
+type SheetKind = 'rhythm' | 'shock' | 'antiarrhythmic' | 'airway' | 'causes' | 'end' | null;
 
 export default function LiveScreen() {
   const activeSession = useSessionStore((state) => state.activeSession);
@@ -32,6 +47,9 @@ export default function LiveScreen() {
   const logRhythm = useSessionStore((state) => state.logRhythm);
   const logShock = useSessionStore((state) => state.logShock);
   const logRosc = useSessionStore((state) => state.logRosc);
+  const logAntiarrhythmic = useSessionStore((state) => state.logAntiarrhythmic);
+  const logAirway = useSessionStore((state) => state.logAirway);
+  const logCauseCheck = useSessionStore((state) => state.logCauseCheck);
   const undoLastEvent = useSessionStore((state) => state.undoLastEvent);
   const endSession = useSessionStore((state) => state.endSession);
   const clearActionError = useSessionStore((state) => state.clearActionError);
@@ -45,6 +63,7 @@ export default function LiveScreen() {
 
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (!isSavingEvent) {
+        clearActionError();
         setSheet(null);
       }
       return true;
@@ -53,7 +72,7 @@ export default function LiveScreen() {
     return () => {
       subscription.remove();
     };
-  }, [sheet, isSavingEvent]);
+  }, [sheet, isSavingEvent, clearActionError]);
 
   if (!activeSession) {
     return <Redirect href="/" />;
@@ -65,6 +84,8 @@ export default function LiveScreen() {
   const cycle = getCycleTimer(state, now);
   const rosc = hasRosc(state);
   const shockCount = countShocks(state);
+  const considerAntiarrhythmic = getAntiarrhythmicReminder(state).status === 'consider';
+  const checkedCauseIds = getCheckedCauseIds(state);
   const adrenalineView = buildAdrenalineView(getAdrenalineReminder(state, now));
   const adrenalineElapsed = getSecondsSinceLastEpinephrine(state, now);
   const sheetAdrenalineTime =
@@ -91,6 +112,7 @@ export default function LiveScreen() {
 
   const closeSheet = () => {
     if (!isSavingEvent) {
+      clearActionError();
       setSheet(null);
     }
   };
@@ -112,6 +134,21 @@ export default function LiveScreen() {
 
   const handleShock = (energyJ?: number) => {
     void runSheetAction(() => logShock(energyJ));
+  };
+
+  const handleAntiarrhythmic = (drug: AntiarrhythmicDrug, doseNumber: DoseNumber) => {
+    void runSheetAction(() => logAntiarrhythmic(drug, doseNumber));
+  };
+
+  const handleAirway = (airway: AirwayType, etco2MmHg?: number) => {
+    void runSheetAction(() => logAirway(airway, etco2MmHg));
+  };
+
+  const handleCauseToggle = (causeId: ReversibleCauseId) => {
+    if (isSavingEvent) {
+      return;
+    }
+    void logCauseCheck(toggleCauseId(checkedCauseIds, causeId));
   };
 
   const handleEnd = (outcome: Outcome) => {
@@ -228,23 +265,84 @@ export default function LiveScreen() {
               <Text style={styles.actionText}>{strings.live.actions.rhythm}</Text>
             </Pressable>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={rosc ? strings.live.actions.roscLogged : strings.live.actions.rosc}
-            accessibilityState={{ disabled: isSavingEvent || rosc }}
-            disabled={isSavingEvent || rosc}
-            onPress={handleGridRosc}
-            style={({ pressed }) => [
-              styles.actionButton,
-              styles.roscButton,
-              pressed && !isSavingEvent && !rosc && styles.pressed,
-              (isSavingEvent || rosc) && styles.disabled,
-            ]}
-          >
-            <Text style={styles.actionText}>
-              {rosc ? strings.live.actions.roscLogged : strings.live.actions.rosc}
-            </Text>
-          </Pressable>
+          <View style={styles.actionRow}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                considerAntiarrhythmic
+                  ? `${strings.live.actions.amiodarone} - ${strings.live.actions.antiarrhythmicReminder}`
+                  : strings.live.actions.amiodarone
+              }
+              accessibilityState={{ disabled: isSavingEvent }}
+              disabled={isSavingEvent}
+              onPress={() => openSheet('antiarrhythmic')}
+              style={({ pressed }) => [
+                styles.actionButton,
+                styles.amiodaroneButton,
+                considerAntiarrhythmic && styles.considerButton,
+                pressed && !isSavingEvent && styles.pressed,
+                isSavingEvent && styles.disabled,
+              ]}
+            >
+              <Text style={[styles.actionText, considerAntiarrhythmic && styles.dueText]}>
+                {strings.live.actions.amiodarone}
+              </Text>
+              {considerAntiarrhythmic ? (
+                <Text style={[styles.actionReminderText, styles.dueText]}>
+                  {strings.live.actions.antiarrhythmicHint}
+                </Text>
+              ) : null}
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={strings.live.actions.airway}
+              accessibilityState={{ disabled: isSavingEvent }}
+              disabled={isSavingEvent}
+              onPress={() => openSheet('airway')}
+              style={({ pressed }) => [
+                styles.actionButton,
+                pressed && !isSavingEvent && styles.pressed,
+                isSavingEvent && styles.disabled,
+              ]}
+            >
+              <Text style={styles.actionText}>{strings.live.actions.airway}</Text>
+            </Pressable>
+          </View>
+          <View style={styles.actionRow}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={strings.live.actions.causes}
+              accessibilityState={{ disabled: isSavingEvent }}
+              disabled={isSavingEvent}
+              onPress={() => openSheet('causes')}
+              style={({ pressed }) => [
+                styles.actionButton,
+                pressed && !isSavingEvent && styles.pressed,
+                isSavingEvent && styles.disabled,
+              ]}
+            >
+              <Text style={styles.actionText}>{strings.live.actions.causes}</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                rosc ? strings.live.actions.roscLogged : strings.live.actions.rosc
+              }
+              accessibilityState={{ disabled: isSavingEvent || rosc }}
+              disabled={isSavingEvent || rosc}
+              onPress={handleGridRosc}
+              style={({ pressed }) => [
+                styles.actionButton,
+                styles.roscButton,
+                pressed && !isSavingEvent && !rosc && styles.pressed,
+                (isSavingEvent || rosc) && styles.disabled,
+              ]}
+            >
+              <Text style={styles.actionText}>
+                {rosc ? strings.live.actions.roscLogged : strings.live.actions.rosc}
+              </Text>
+            </Pressable>
+          </View>
         </View>
 
         {actionError && sheet === null ? (
@@ -316,6 +414,39 @@ export default function LiveScreen() {
           shockNumber={shockCount + 1}
           onShock={handleShock}
           onCancel={closeSheet}
+        />
+      ) : null}
+
+      {sheet === 'antiarrhythmic' ? (
+        <AntiarrhythmicSheet
+          totalTime={totalTime}
+          adrenalineTime={sheetAdrenalineTime}
+          disabled={isSavingEvent}
+          error={sheetError}
+          considerAntiarrhythmic={considerAntiarrhythmic}
+          onSelect={handleAntiarrhythmic}
+          onCancel={closeSheet}
+        />
+      ) : null}
+
+      {sheet === 'airway' ? (
+        <AirwaySheet
+          totalTime={totalTime}
+          adrenalineTime={sheetAdrenalineTime}
+          disabled={isSavingEvent}
+          error={sheetError}
+          onSave={handleAirway}
+          onCancel={closeSheet}
+        />
+      ) : null}
+
+      {sheet === 'causes' ? (
+        <CausesScreen
+          checkedCauseIds={checkedCauseIds}
+          disabled={isSavingEvent}
+          error={sheetError}
+          onToggle={handleCauseToggle}
+          onBack={closeSheet}
         />
       ) : null}
 
@@ -481,10 +612,22 @@ const styles = StyleSheet.create({
   roscButton: {
     backgroundColor: colors.success,
   },
+  amiodaroneButton: {
+    flexDirection: 'column',
+    gap: 2,
+  },
+  considerButton: {
+    backgroundColor: colors.due,
+  },
   actionText: {
     color: colors.text,
     fontFamily: fontNames.bold,
     fontSize: 18,
+    textAlign: 'center',
+  },
+  actionReminderText: {
+    fontFamily: fontNames.bold,
+    fontSize: 12,
     textAlign: 'center',
   },
   countBadge: {

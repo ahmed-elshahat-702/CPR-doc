@@ -356,6 +356,121 @@ describe('sessionStore', () => {
     expect(row?.count).toBe(1);
   });
 
+  it('logs antiarrhythmic choices with drug and dose number', async () => {
+    await useSessionStore.getState().initialize();
+    await useSessionStore.getState().startNewSession();
+
+    expect(await useSessionStore.getState().logAntiarrhythmic('AMIODARONE', 1)).toBe(true);
+    expect(await useSessionStore.getState().logAntiarrhythmic('AMIODARONE', 2)).toBe(true);
+    expect(await useSessionStore.getState().logAntiarrhythmic('LIDOCAINE', 1)).toBe(true);
+    expect(await useSessionStore.getState().logAntiarrhythmic('LIDOCAINE', 2)).toBe(true);
+
+    const activeSession = useSessionStore.getState().activeSession;
+    expect(activeSession?.storedEvents.map((event) => event.type)).toEqual([
+      'START',
+      'ANTIARRHYTHMIC',
+      'ANTIARRHYTHMIC',
+      'ANTIARRHYTHMIC',
+      'ANTIARRHYTHMIC',
+    ]);
+    expect(activeSession?.storedEvents.slice(1)).toMatchObject([
+      { payload: { drug: 'AMIODARONE', doseNumber: 1 } },
+      { payload: { drug: 'AMIODARONE', doseNumber: 2 } },
+      { payload: { drug: 'LIDOCAINE', doseNumber: 1 } },
+      { payload: { drug: 'LIDOCAINE', doseNumber: 2 } },
+    ]);
+
+    const restored = await restoreActiveSession(db);
+    expect(restored?.state.events.map((event) => event.type)).toEqual([
+      'START',
+      'ANTIARRHYTHMIC',
+      'ANTIARRHYTHMIC',
+      'ANTIARRHYTHMIC',
+      'ANTIARRHYTHMIC',
+    ]);
+  });
+
+  it('logs airway and optional ETCO2 together as one action', async () => {
+    await useSessionStore.getState().initialize();
+    await useSessionStore.getState().startNewSession();
+
+    expect(await useSessionStore.getState().logAirway('ETT', 32)).toBe(true);
+    expect(await useSessionStore.getState().logAirway('SUPRAGLOTTIC')).toBe(true);
+
+    const activeSession = useSessionStore.getState().activeSession;
+    expect(activeSession?.storedEvents.map((event) => event.type)).toEqual([
+      'START',
+      'AIRWAY',
+      'ETCO2',
+      'AIRWAY',
+    ]);
+    expect(activeSession?.storedEvents.map((event) => event.seq)).toEqual([1, 2, 3, 4]);
+    expect(activeSession?.storedEvents[1]).toMatchObject({
+      type: 'AIRWAY',
+      payload: { airway: 'ETT' },
+    });
+    expect(activeSession?.storedEvents[2]).toMatchObject({
+      type: 'ETCO2',
+      payload: { etco2MmHg: 32 },
+    });
+    expect(activeSession?.storedEvents[1].at).toBe(activeSession?.storedEvents[2].at);
+    expect(activeSession?.storedEvents[3]).toMatchObject({
+      type: 'AIRWAY',
+      payload: { airway: 'SUPRAGLOTTIC' },
+    });
+
+    const restored = await restoreActiveSession(db);
+    expect(restored?.storedEvents.map((event) => event.type)).toEqual([
+      'START',
+      'AIRWAY',
+      'ETCO2',
+      'AIRWAY',
+    ]);
+  });
+
+  it('saves reversible cause checklist snapshots', async () => {
+    await useSessionStore.getState().initialize();
+    await useSessionStore.getState().startNewSession();
+
+    expect(await useSessionStore.getState().logCauseCheck(['hypoxia'])).toBe(true);
+    expect(
+      await useSessionStore.getState().logCauseCheck(['hypovolemia', 'hypoxia'])
+    ).toBe(true);
+
+    const activeSession = useSessionStore.getState().activeSession;
+    expect(activeSession?.storedEvents.map((event) => event.type)).toEqual([
+      'START',
+      'CAUSE_CHECK',
+      'CAUSE_CHECK',
+    ]);
+    expect(activeSession?.storedEvents[2]).toMatchObject({
+      type: 'CAUSE_CHECK',
+      payload: { checkedCauseIds: ['hypovolemia', 'hypoxia'] },
+    });
+
+    const restored = await restoreActiveSession(db);
+    expect(restored?.state.events[2]).toMatchObject({
+      type: 'CAUSE_CHECK',
+      payload: { checkedCauseIds: ['hypovolemia', 'hypoxia'] },
+    });
+  });
+
+  it('undoes an airway action and restores continuous compression mode', async () => {
+    await useSessionStore.getState().initialize();
+    await useSessionStore.getState().startNewSession();
+    await useSessionStore.getState().logAirway('ETT');
+
+    expect(await useSessionStore.getState().undoLastEvent()).toBe(true);
+
+    const activeSession = useSessionStore.getState().activeSession;
+    expect(activeSession?.storedEvents.map((event) => event.type)).toEqual([
+      'START',
+      'AIRWAY',
+      'VOID',
+    ]);
+    expect(activeSession?.state.events.map((event) => event.type)).toEqual(['START']);
+  });
+
   it('reports initialization errors and can retry', async () => {
     openAppDatabaseMock.mockRejectedValueOnce(new Error('disk full'));
 

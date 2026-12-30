@@ -1,9 +1,21 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { protocol } from '../clinical/protocol';
-import type { Outcome, Rhythm } from '../domain/events';
-import { parseCustomEnergy, quickShockEnergies } from './liveCopy';
+import type {
+  AirwayType,
+  AntiarrhythmicDrug,
+  DoseNumber,
+  Outcome,
+  ReversibleCauseId,
+  Rhythm,
+} from '../domain/events';
+import {
+  buildAntiarrhythmicOptions,
+  parseCustomEnergy,
+  parseEtco2,
+  quickShockEnergies,
+} from './liveCopy';
 import { strings } from './strings.ar';
 import { colors, fontNames, radius } from './theme';
 
@@ -12,6 +24,7 @@ type SheetButtonProps = {
   onPress: () => void;
   variant?: 'default' | 'danger' | 'success' | 'cancel';
   disabled?: boolean;
+  selected?: boolean;
   ltr?: boolean;
 };
 
@@ -20,13 +33,14 @@ function SheetButton({
   onPress,
   variant = 'default',
   disabled = false,
+  selected = false,
   ltr = false,
 }: SheetButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled }}
+      accessibilityState={{ disabled, selected }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
@@ -34,6 +48,7 @@ function SheetButton({
         variant === 'danger' && styles.dangerButton,
         variant === 'success' && styles.successButton,
         variant === 'cancel' && styles.cancelButton,
+        selected && styles.selectedButton,
         pressed && !disabled && styles.pressed,
         disabled && styles.disabled,
       ]}
@@ -300,6 +315,196 @@ export function EndSheet({
   );
 }
 
+type AntiarrhythmicSheetProps = {
+  totalTime: string;
+  adrenalineTime: string;
+  disabled: boolean;
+  error: string | null;
+  considerAntiarrhythmic: boolean;
+  onSelect: (drug: AntiarrhythmicDrug, doseNumber: DoseNumber) => void;
+  onCancel: () => void;
+};
+
+export function AntiarrhythmicSheet({
+  totalTime,
+  adrenalineTime,
+  disabled,
+  error,
+  considerAntiarrhythmic,
+  onSelect,
+  onCancel,
+}: AntiarrhythmicSheetProps) {
+  const options = buildAntiarrhythmicOptions();
+
+  return (
+    <SheetFrame
+      totalTime={totalTime}
+      adrenalineTime={adrenalineTime}
+      error={error}
+      disabled={disabled}
+      onCancel={onCancel}
+    >
+      <Text style={styles.sheetTitle}>{strings.antiarrhythmicSheet.title}</Text>
+      {considerAntiarrhythmic ? (
+        <Text style={styles.reminderText}>{strings.antiarrhythmicSheet.reminder}</Text>
+      ) : null}
+      {options.map((option) => (
+        <SheetButton
+          key={`${option.drug}-${option.doseNumber}`}
+          label={option.label}
+          disabled={disabled}
+          onPress={() => onSelect(option.drug, option.doseNumber)}
+        />
+      ))}
+      <SheetButton
+        label={strings.antiarrhythmicSheet.cancel}
+        variant="cancel"
+        disabled={disabled}
+        onPress={onCancel}
+      />
+    </SheetFrame>
+  );
+}
+
+type AirwaySheetProps = {
+  totalTime: string;
+  adrenalineTime: string;
+  disabled: boolean;
+  error: string | null;
+  onSave: (airway: AirwayType, etco2MmHg?: number) => void;
+  onCancel: () => void;
+};
+
+export function AirwaySheet({
+  totalTime,
+  adrenalineTime,
+  disabled,
+  error,
+  onSave,
+  onCancel,
+}: AirwaySheetProps) {
+  const [selectedAirway, setSelectedAirway] = useState<AirwayType | null>(null);
+  const [etco2Text, setEtco2Text] = useState('');
+  const trimmedEtco2 = etco2Text.trim();
+  const etco2Value = trimmedEtco2 === '' ? undefined : parseEtco2(trimmedEtco2);
+  const etco2Invalid = trimmedEtco2 !== '' && etco2Value === null;
+  const canSave = selectedAirway !== null && !etco2Invalid && !disabled;
+
+  const airwayButton = (airway: AirwayType, label: string) => {
+    const selected = selectedAirway === airway;
+    return (
+      <View style={styles.airwayCell}>
+        <SheetButton
+          label={selected ? `✓ ${label}` : label}
+          selected={selected}
+          disabled={disabled}
+          onPress={() => setSelectedAirway(airway)}
+        />
+      </View>
+    );
+  };
+
+  return (
+    <SheetFrame
+      totalTime={totalTime}
+      adrenalineTime={adrenalineTime}
+      error={error}
+      disabled={disabled}
+      onCancel={onCancel}
+    >
+      <Text style={styles.sheetTitle}>{strings.airwaySheet.title}</Text>
+      <Text style={styles.sheetSubtitle}>
+        {strings.airwaySheet.subtitle(protocol.ventilation.advancedAirway.breathEverySeconds)}
+      </Text>
+      <View style={styles.airwayRow}>
+        {airwayButton('ETT', strings.airwaySheet.ett)}
+        {airwayButton('SUPRAGLOTTIC', strings.airwaySheet.supraglottic)}
+      </View>
+      <Text style={styles.inputLabel}>{strings.airwaySheet.etco2Label}</Text>
+      <TextInput
+        accessibilityLabel={strings.airwaySheet.etco2Label}
+        value={etco2Text}
+        onChangeText={(text) => setEtco2Text(text.replace(/[^0-9]/g, ''))}
+        keyboardType="number-pad"
+        placeholder={strings.airwaySheet.etco2Placeholder}
+        placeholderTextColor={colors.muted}
+        editable={!disabled}
+        style={styles.input}
+      />
+      <SheetButton
+        label={strings.airwaySheet.save}
+        variant="success"
+        disabled={!canSave}
+        onPress={() => {
+          if (selectedAirway !== null && !etco2Invalid) {
+            onSave(selectedAirway, etco2Value ?? undefined);
+          }
+        }}
+      />
+      <SheetButton
+        label={strings.airwaySheet.cancel}
+        variant="cancel"
+        disabled={disabled}
+        onPress={onCancel}
+      />
+    </SheetFrame>
+  );
+}
+
+type CausesScreenProps = {
+  checkedCauseIds: readonly ReversibleCauseId[];
+  disabled: boolean;
+  error: string | null;
+  onToggle: (causeId: ReversibleCauseId) => void;
+  onBack: () => void;
+};
+
+export function CausesScreen({
+  checkedCauseIds,
+  disabled,
+  error,
+  onToggle,
+  onBack,
+}: CausesScreenProps) {
+  return (
+    <View style={styles.causesScreen}>
+      <Text style={styles.causesTitle}>{strings.causesSheet.title}</Text>
+      <Text style={styles.causesSubtitle}>{strings.causesSheet.subtitle}</Text>
+      {error ? <Text style={styles.errorText}>{error}</Text> : null}
+      <ScrollView style={styles.causesList} contentContainerStyle={styles.causesListContent}>
+        {protocol.reversibleCauses.map((cause) => {
+          const checked = checkedCauseIds.includes(cause.id);
+          return (
+            <Pressable
+              key={cause.id}
+              accessibilityRole="checkbox"
+              accessibilityLabel={cause.label}
+              accessibilityState={{ checked, disabled }}
+              disabled={disabled}
+              onPress={() => onToggle(cause.id)}
+              style={({ pressed }) => [
+                styles.causeRow,
+                pressed && !disabled && styles.pressed,
+                disabled && styles.disabled,
+              ]}
+            >
+              <View style={[styles.checkbox, checked && styles.checkboxChecked]}>
+                {checked ? <Text style={styles.checkboxMark}>✓</Text> : null}
+              </View>
+              <Text style={styles.causeLabel}>{cause.label}</Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+      <SheetButton
+        label={strings.causesSheet.back}
+        disabled={disabled}
+        onPress={onBack}
+      />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   overlay: {
     ...StyleSheet.absoluteFill,
@@ -379,6 +584,92 @@ const styles = StyleSheet.create({
   energyCell: {
     flex: 1,
   },
+  airwayRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  airwayCell: {
+    flex: 1,
+  },
+  inputLabel: {
+    color: colors.text,
+    fontFamily: fontNames.regular,
+    fontSize: 16,
+    textAlign: 'right',
+  },
+  reminderText: {
+    color: colors.due,
+    fontFamily: fontNames.bold,
+    fontSize: 16,
+    lineHeight: 24,
+    textAlign: 'right',
+  },
+  causesScreen: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: colors.bg,
+    zIndex: 10,
+    elevation: 10,
+    direction: 'rtl',
+    paddingHorizontal: 20,
+    paddingTop: 22,
+    paddingBottom: 20,
+    gap: 12,
+  },
+  causesTitle: {
+    color: colors.text,
+    fontFamily: fontNames.bold,
+    fontSize: 28,
+    textAlign: 'right',
+  },
+  causesSubtitle: {
+    color: colors.muted,
+    fontFamily: fontNames.regular,
+    fontSize: 16,
+    lineHeight: 24,
+    textAlign: 'right',
+  },
+  causesList: {
+    flex: 1,
+  },
+  causesListContent: {
+    gap: 8,
+    paddingBottom: 4,
+  },
+  causeRow: {
+    minHeight: 52,
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  checkbox: {
+    width: 24,
+    height: 24,
+    borderRadius: 5,
+    borderWidth: 2,
+    borderColor: colors.muted,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkboxChecked: {
+    backgroundColor: colors.success,
+    borderColor: colors.success,
+  },
+  checkboxMark: {
+    color: colors.text,
+    fontFamily: fontNames.bold,
+    fontSize: 16,
+    lineHeight: 20,
+  },
+  causeLabel: {
+    color: colors.text,
+    fontFamily: fontNames.regular,
+    fontSize: 16,
+    flexShrink: 1,
+    writingDirection: 'ltr',
+  },
   customEnergy: {
     gap: 10,
   },
@@ -408,6 +699,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.danger,
   },
   successButton: {
+    backgroundColor: colors.success,
+  },
+  selectedButton: {
     backgroundColor: colors.success,
   },
   cancelButton: {

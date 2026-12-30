@@ -105,33 +105,51 @@ export async function startSession(
   };
 }
 
-export async function appendEvent(db: Database, event: AppEvent): Promise<void> {
-  if (event.type === 'START') {
+export async function appendEvents(db: Database, events: readonly AppEvent[]): Promise<void> {
+  if (events.length === 0) {
+    return;
+  }
+
+  const sessionId = events[0].sessionId;
+  if (events.some((event) => event.type === 'START')) {
     throw new Error('START events are written by startSession().');
+  }
+  if (events.some((event) => event.sessionId !== sessionId)) {
+    throw new Error('All events in a batch must belong to the same session.');
+  }
+  const endIndex = events.findIndex((event) => event.type === 'END');
+  if (endIndex !== -1 && endIndex !== events.length - 1) {
+    throw new Error('END must be the last event in a batch.');
   }
 
   await db.withTransactionAsync(async () => {
     const session = await db.getFirstAsync<{ endedAt: number | null }>(
       'SELECT endedAt FROM sessions WHERE id = ?',
-      [event.sessionId]
+      [sessionId]
     );
 
     if (!session) {
-      throw new Error(`Session ${event.sessionId} does not exist.`);
+      throw new Error(`Session ${sessionId} does not exist.`);
     }
     if (session.endedAt !== null) {
-      throw new Error(`Session ${event.sessionId} has already ended.`);
+      throw new Error(`Session ${sessionId} has already ended.`);
     }
 
-    await insertEvent(db, event);
+    for (const event of events) {
+      await insertEvent(db, event);
 
-    if (event.type === 'END') {
-      await db.runAsync(
-        'UPDATE sessions SET endedAt = ?, outcome = ? WHERE id = ?',
-        [event.at, event.payload.outcome, event.sessionId]
-      );
+      if (event.type === 'END') {
+        await db.runAsync(
+          'UPDATE sessions SET endedAt = ?, outcome = ? WHERE id = ?',
+          [event.at, event.payload.outcome, event.sessionId]
+        );
+      }
     }
   });
+}
+
+export async function appendEvent(db: Database, event: AppEvent): Promise<void> {
+  await appendEvents(db, [event]);
 }
 
 async function loadSession(db: Database, session: SessionRecord): Promise<LoadedSession> {

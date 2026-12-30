@@ -1,4 +1,5 @@
 import { protocol } from '../clinical/protocol';
+import type { AntiarrhythmicDrug, DoseNumber, ReversibleCauseId } from '../domain/events';
 import type { AdrenalineReminder } from '../domain/reminders';
 import { formatDuration } from './format';
 import { strings } from './strings.ar';
@@ -19,6 +20,71 @@ export const quickShockEnergies: readonly number[] = Array.from(
     protocol.defibrillation.biphasic.exampleEnergyJ.max,
   ])
 );
+
+/** Returns a non-negative integer ETCO2 value, or null for empty/invalid input. */
+export function parseEtco2(input: string): number | null {
+  const trimmed = input.trim();
+  if (!/^\d+$/.test(trimmed)) {
+    return null;
+  }
+  const value = Number.parseInt(trimmed, 10);
+  return Number.isSafeInteger(value) ? value : null;
+}
+
+export type AntiarrhythmicOption = {
+  drug: AntiarrhythmicDrug;
+  doseNumber: DoseNumber;
+  label: string;
+};
+
+function formatNumberRange(min: number, max: number): string {
+  return `${min}\u2013${max}`;
+}
+
+export function buildAntiarrhythmicOptions(): readonly AntiarrhythmicOption[] {
+  const { amiodarone, lidocaine } = protocol.antiarrhythmics;
+  return [
+    {
+      drug: 'AMIODARONE',
+      doseNumber: 1,
+      label: `Amiodarone ${amiodarone.firstDoseMg} mg`,
+    },
+    {
+      drug: 'AMIODARONE',
+      doseNumber: 2,
+      label: `Amiodarone ${amiodarone.secondDoseMg} mg`,
+    },
+    {
+      drug: 'LIDOCAINE',
+      doseNumber: 1,
+      label: `Lidocaine ${formatNumberRange(
+        lidocaine.firstDoseMgPerKg.min,
+        lidocaine.firstDoseMgPerKg.max
+      )} mg/kg`,
+    },
+    {
+      drug: 'LIDOCAINE',
+      doseNumber: 2,
+      label: `Lidocaine ${formatNumberRange(
+        lidocaine.secondDoseMgPerKg.min,
+        lidocaine.secondDoseMgPerKg.max
+      )} mg/kg`,
+    },
+  ];
+}
+
+export function toggleCauseId(
+  selected: readonly ReversibleCauseId[],
+  causeId: ReversibleCauseId
+): ReversibleCauseId[] {
+  const next = new Set(selected);
+  if (next.has(causeId)) {
+    next.delete(causeId);
+  } else {
+    next.add(causeId);
+  }
+  return protocol.reversibleCauses.map((cause) => cause.id).filter((id) => next.has(id));
+}
 
 export type AdrenalineTone = 'neutral' | 'due' | 'danger';
 

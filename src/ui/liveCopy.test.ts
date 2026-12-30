@@ -2,8 +2,11 @@ import type { AdrenalineReminder } from '../domain/reminders';
 import {
   buildAdrenalineLogLabel,
   buildAdrenalineView,
+  buildAntiarrhythmicOptions,
   parseCustomEnergy,
+  parseEtco2,
   quickShockEnergies,
+  toggleCauseId,
 } from './liveCopy';
 
 const base: AdrenalineReminder = {
@@ -115,5 +118,33 @@ describe('shock energy helpers', () => {
     expect(parseCustomEnergy('12.5')).toBeNull();
     expect(parseCustomEnergy('abc')).toBeNull();
     expect(parseCustomEnergy('99999999999999999999')).toBeNull();
+  });
+});
+
+describe('drug and airway helpers', () => {
+  it('builds antiarrhythmic labels and dose numbers from the protocol', () => {
+    expect(buildAntiarrhythmicOptions()).toEqual([
+      { drug: 'AMIODARONE', doseNumber: 1, label: 'Amiodarone 300 mg' },
+      { drug: 'AMIODARONE', doseNumber: 2, label: 'Amiodarone 150 mg' },
+      { drug: 'LIDOCAINE', doseNumber: 1, label: 'Lidocaine 1–1.5 mg/kg' },
+      { drug: 'LIDOCAINE', doseNumber: 2, label: 'Lidocaine 0.5–0.75 mg/kg' },
+    ]);
+  });
+
+  it('accepts non-negative integer ETCO2 values', () => {
+    expect(parseEtco2('32')).toBe(32);
+    expect(parseEtco2(' 0 ')).toBe(0);
+    expect(parseEtco2('')).toBeNull();
+    expect(parseEtco2('-1')).toBeNull();
+    expect(parseEtco2('12.5')).toBeNull();
+    expect(parseEtco2('abc')).toBeNull();
+    expect(parseEtco2('99999999999999999999')).toBeNull();
+  });
+
+  it('toggles reversible causes and keeps protocol order', () => {
+    expect(toggleCauseId([], 'hypoxia')).toEqual(['hypoxia']);
+    expect(toggleCauseId(['hypoxia'], 'hypovolemia')).toEqual(['hypovolemia', 'hypoxia']);
+    expect(toggleCauseId(['hypovolemia', 'hypoxia'], 'hypoxia')).toEqual(['hypovolemia']);
+    expect(toggleCauseId(['hypoxia'], 'hypoxia')).toEqual([]);
   });
 });

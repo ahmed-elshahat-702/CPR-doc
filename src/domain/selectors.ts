@@ -1,5 +1,11 @@
 import { protocol } from '../clinical/protocol';
-import type { EpinephrineEvent, RhythmEvent, ShockEvent } from './events';
+import type {
+  CauseCheckEvent,
+  EpinephrineEvent,
+  ReversibleCauseId,
+  RhythmEvent,
+  ShockEvent,
+} from './events';
 import type { SessionState } from './reducer';
 
 type SessionEvent = SessionState['events'][number];
@@ -39,6 +45,14 @@ export function getLastShock(state: SessionState): ShockEvent | null {
 
 export function getLastEpinephrine(state: SessionState): EpinephrineEvent | null {
   return findLastEvent(state, 'EPINEPHRINE');
+}
+
+export function getLastCauseCheck(state: SessionState): CauseCheckEvent | null {
+  return findLastEvent(state, 'CAUSE_CHECK');
+}
+
+export function getCheckedCauseIds(state: SessionState): ReversibleCauseId[] {
+  return getLastCauseCheck(state)?.payload.checkedCauseIds ?? [];
 }
 
 export function countShocks(state: SessionState): number {

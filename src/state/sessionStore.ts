@@ -5,12 +5,20 @@ import { protocol } from '../clinical/protocol';
 import { openAppDatabase } from '../data/database';
 import type { Database } from '../data/migrations';
 import {
-  appendEvent as saveEvent,
+  appendEvents as saveEvents,
   restoreActiveSession,
   startSession as saveNewSession,
   type LoadedSession,
 } from '../data/sessionRepository';
-import type { AppEvent, Outcome, Rhythm } from '../domain/events';
+import type {
+  AirwayType,
+  AntiarrhythmicDrug,
+  AppEvent,
+  DoseNumber,
+  Outcome,
+  ReversibleCauseId,
+  Rhythm,
+} from '../domain/events';
 import { applyEvent, createUndoEvent } from '../domain/reducer';
 import { createId } from './ids';
 
@@ -31,6 +39,9 @@ type SessionStore = {
   logRhythm: (rhythm: Rhythm) => Promise<boolean>;
   logShock: (energyJ?: number) => Promise<boolean>;
   logRosc: () => Promise<boolean>;
+  logAntiarrhythmic: (drug: AntiarrhythmicDrug, doseNumber: DoseNumber) => Promise<boolean>;
+  logAirway: (airway: AirwayType, etco2MmHg?: number) => Promise<boolean>;
+  logCauseCheck: (checkedCauseIds: ReversibleCauseId[]) => Promise<boolean>;
   undoLastEvent: () => Promise<boolean>;
   endSession: (outcome: Outcome) => Promise<boolean>;
   clearStartError: () => void;
@@ -38,8 +49,8 @@ type SessionStore = {
 };
 
 export const useSessionStore = create<SessionStore>((set, get) => {
-  const persistActiveEvent = async (
-    buildEvent: (active: LoadedSession, seq: number, now: number) => AppEvent | null,
+  const persistActiveEvents = async (
+    buildEvents: (active: LoadedSession, nextSeq: number, now: number) => AppEvent[] | null,
     options: { clearActiveAfter?: boolean } = {}
   ): Promise<boolean> => {
     const { db, activeSession, status, isSavingEvent } = get();
@@ -51,26 +62,27 @@ export const useSessionStore = create<SessionStore>((set, get) => {
     }
 
     const lastStored = activeSession.storedEvents[activeSession.storedEvents.length - 1];
-    const event = buildEvent(activeSession, (lastStored?.seq ?? 0) + 1, Date.now());
-    if (!event) {
+    const events = buildEvents(activeSession, (lastStored?.seq ?? 0) + 1, Date.now());
+    if (!events || events.length === 0) {
       return false;
     }
 
     set({ isSavingEvent: true, actionError: null });
     try {
-      await saveEvent(db, event);
+      await saveEvents(db, events);
 
       if (options.clearActiveAfter) {
         set({ activeSession: null });
       } else {
         const latest = get().activeSession;
-        if (latest && latest.session.id === event.sessionId) {
-          const storedEvents = [...latest.storedEvents, event];
+        if (latest && latest.session.id === activeSession.session.id) {
+          const storedEvents = [...latest.storedEvents, ...events];
+          const state = events.reduce(applyEvent, latest.state);
           set({
             activeSession: {
               ...latest,
               storedEvents,
-              state: applyEvent(latest.state, event),
+              state,
             },
           });
         }
@@ -85,6 +97,15 @@ export const useSessionStore = create<SessionStore>((set, get) => {
       set({ isSavingEvent: false });
     }
   };
+
+  const persistActiveEvent = (
+    buildEvent: (active: LoadedSession, seq: number, now: number) => AppEvent | null,
+    options: { clearActiveAfter?: boolean } = {}
+  ): Promise<boolean> =>
+    persistActiveEvents((active, seq, now) => {
+      const event = buildEvent(active, seq, now);
+      return event ? [event] : null;
+    }, options);
 
   return {
     status: 'idle',
@@ -182,6 +203,51 @@ export const useSessionStore = create<SessionStore>((set, get) => {
         type: 'ROSC',
         at: now,
         payload: {},
+        seq,
+      })),
+
+    logAntiarrhythmic: (drug, doseNumber) =>
+      persistActiveEvent((active, seq, now) => ({
+        id: createId(),
+        sessionId: active.session.id,
+        type: 'ANTIARRHYTHMIC',
+        at: now,
+        payload: { drug, doseNumber },
+        seq,
+      })),
+
+    logAirway: (airway, etco2MmHg) =>
+      persistActiveEvents((active, seq, now) => {
+        const events: AppEvent[] = [
+          {
+            id: createId(),
+            sessionId: active.session.id,
+            type: 'AIRWAY',
+            at: now,
+            payload: { airway },
+            seq,
+          },
+        ];
+        if (etco2MmHg !== undefined) {
+          events.push({
+            id: createId(),
+            sessionId: active.session.id,
+            type: 'ETCO2',
+            at: now,
+            payload: { etco2MmHg },
+            seq: seq + 1,
+          });
+        }
+        return events;
+      }),
+
+    logCauseCheck: (checkedCauseIds) =>
+      persistActiveEvent((active, seq, now) => ({
+        id: createId(),
+        sessionId: active.session.id,
+        type: 'CAUSE_CHECK',
+        at: now,
+        payload: { checkedCauseIds },
         seq,
       })),
 

@@ -23,6 +23,7 @@ import type {
 import { initializeDatabase, type Database } from './migrations';
 import {
   appendEvent,
+  appendEvents,
   restoreActiveSession,
   startSession,
   type StartSessionInput,
@@ -372,6 +373,93 @@ describe('sessionRepository', () => {
       [sessionInput.id]
     );
     expect(count?.count).toBe(2);
+  });
+
+  it('appends airway and ETCO2 as one atomic batch', async () => {
+    await startSession(db, sessionInput);
+    const airway: AirwayEvent = {
+      id: 'event-airway',
+      sessionId: sessionInput.id,
+      type: 'AIRWAY',
+      at: 2_000,
+      payload: { airway: 'ETT' },
+      seq: 2,
+    };
+    const etco2: Etco2Event = {
+      id: 'event-etco2',
+      sessionId: sessionInput.id,
+      type: 'ETCO2',
+      at: 2_000,
+      payload: { etco2MmHg: 32 },
+      seq: 3,
+    };
+
+    await appendEvents(db, [airway, etco2]);
+    const restored = await restoreActiveSession(db);
+    expect(restored?.storedEvents).toEqual([startEvent, airway, etco2]);
+    expect(restored?.state.events.map((event) => event.type)).toEqual([
+      'START',
+      'AIRWAY',
+      'ETCO2',
+    ]);
+
+    const conflicting: AirwayEvent = {
+      id: 'event-airway-conflict',
+      sessionId: sessionInput.id,
+      type: 'AIRWAY',
+      at: 3_000,
+      payload: { airway: 'SUPRAGLOTTIC' },
+      seq: 4,
+    };
+    await expect(
+      appendEvents(db, [
+        conflicting,
+        { ...etco2, id: 'event-etco2-conflict', at: 3_000, seq: 4 },
+      ])
+    ).rejects.toThrow();
+
+    const count = await db.getFirstAsync<{ count: number }>(
+      'SELECT COUNT(*) AS count FROM events WHERE sessionId = ?',
+      [sessionInput.id]
+    );
+    expect(count?.count).toBe(3);
+  });
+
+  it('rejects batches with START, mixed sessions, or END not last', async () => {
+    await startSession(db, sessionInput);
+    await expect(appendEvents(db, [startEvent])).rejects.toThrow('startSession');
+
+    const airway: AirwayEvent = {
+      id: 'event-airway',
+      sessionId: sessionInput.id,
+      type: 'AIRWAY',
+      at: 2_000,
+      payload: { airway: 'ETT' },
+      seq: 2,
+    };
+    await expect(
+      appendEvents(db, [airway, { ...airway, id: 'other', sessionId: 'other-session' }])
+    ).rejects.toThrow('same session');
+
+    await expect(
+      appendEvents(db, [
+        {
+          id: 'event-end',
+          sessionId: sessionInput.id,
+          type: 'END',
+          at: 3_000,
+          payload: { outcome: 'STOPPED' },
+          seq: 3,
+        },
+        { ...airway, id: 'event-late', seq: 4 },
+      ])
+    ).rejects.toThrow('END must be the last');
+
+    const count = await db.getFirstAsync<{ count: number }>(
+      'SELECT COUNT(*) AS count FROM events WHERE sessionId = ?',
+      [sessionInput.id]
+    );
+    expect(count?.count).toBe(1);
   });
 
   it('blocks direct updates to stored events', async () => {
