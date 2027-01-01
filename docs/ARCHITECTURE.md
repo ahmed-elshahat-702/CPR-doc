@@ -16,7 +16,7 @@ Use the latest stable versions and confirm APIs in official docs.
 | `src/services/` | `alerts` (notifications/scheduling), `alertLogic`, `metronome`, `reportHtml`, `reportPdf`, `feedback` (haptics)          |
 | `src/state/`    | Zustand stores (`sessionStore`, `settingsStore`), `useNow` tick hook, `ids`                                              |
 | `src/ui/`       | `theme`, `fonts`, `strings.ar.ts`, `format`, `eventLabels`, `liveCopy`, `reportCopy`, `liveSheets.tsx`                   |
-| `scripts/`      | `generate-store-assets.mjs` (icons/graphics/screenshots), `reset-project.js`                                             |
+| `scripts/`      | `generate-store-assets.mjs` (icons/graphics/screenshots)                                                                 |
 | `assets/`       | App icons/splash/notification images and bundled WAV sounds                                                              |
 | `design/`       | PNG mockups used for layout reference and store screenshots                                                              |
 | `store/`        | Play listing copy, privacy policy HTML, store graphics                                                                   |

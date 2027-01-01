@@ -61,7 +61,7 @@ npx eas-cli build -p android --profile preview
 | `src/ui/`       | Theme, fonts, Arabic strings, formatting, copy helpers and bottom sheets                           |
 | `assets/`       | App icons, splash/notification images, metronome and alert sounds                                  |
 | `design/`       | PNG design mockups used as layout/spacing reference                                                |
-| `scripts/`      | Store asset generator and Expo reset helper                                                        |
+| `scripts/`      | Store asset generator (`generate-store-assets.mjs`)                                                 |
 | `store/`        | Play Store listing copy, privacy policy HTML, icons/graphics/screenshots                           |
 | `docs/`         | Product, clinical, design, architecture, roadmap, testing and progress docs                        |
 
