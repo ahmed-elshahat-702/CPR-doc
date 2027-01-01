@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useCanGoBack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -19,6 +19,7 @@ type LoadResult = {
 
 export default function ReportScreen() {
   const router = useRouter();
+  const canGoBack = useCanGoBack();
   const params = useLocalSearchParams<{ sessionId?: string | string[] }>();
   const sessionId = Array.isArray(params.sessionId)
     ? params.sessionId[0]
@@ -83,7 +84,7 @@ export default function ReportScreen() {
 
   const handleBack = () => {
     triggerTapHaptic();
-    if (router.canGoBack()) {
+    if (canGoBack) {
       router.back();
     } else {
       router.replace('/');
@@ -165,8 +166,6 @@ export default function ReportScreen() {
       </SafeAreaView>
     );
   }
-
-  const canGoBack = router.canGoBack();
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>

@@ -39,24 +39,26 @@ async function setupAndroidChannels(): Promise<void> {
     return;
   }
 
+  // expo-notifications 58 treats every string passed as `sound` as a custom raw
+  // resource name on Android. Passing 'default' makes the native module log a
+  // "Custom sound 'default' not found" error, so leave `sound` out for channels
+  // that use the system default sound, and pass null only to silence a channel.
   const channels: {
     id: string;
     name: string;
-    sound: 'default' | null;
+    sound?: null;
     vibrate: boolean;
     importance: AndroidImportance;
   }[] = [
     {
       id: CHANNEL_SOUND_VIBRATE,
       name: strings.notifications.channels.soundVibrate,
-      sound: 'default',
       vibrate: true,
       importance: AndroidImportance.MAX,
     },
     {
       id: CHANNEL_SOUND,
       name: strings.notifications.channels.sound,
-      sound: 'default',
       vibrate: false,
       importance: AndroidImportance.HIGH,
     },
@@ -81,7 +83,7 @@ async function setupAndroidChannels(): Promise<void> {
       Notifications.setNotificationChannelAsync(channel.id, {
         name: channel.name,
         importance: channel.importance,
-        sound: channel.sound,
+        ...(channel.sound === null ? { sound: null } : {}),
         enableVibrate: channel.vibrate,
         vibrationPattern: channel.vibrate ? [0, 250, 250, 250] : null,
         showBadge: false,

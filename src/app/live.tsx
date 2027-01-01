@@ -123,7 +123,7 @@ function LiveSessionView({ activeSession }: { activeSession: LoadedSession }) {
   const highestNowRef = useRef(now);
   const clockFlagRequestedRef = useRef(false);
 
-  useKeepAwake('cpr-live-session');
+  useKeepAwake('cpr-live-session', { suppressDeactivateWarnings: true });
 
   useEffect(() => {
     void setAudioModeAsync({
