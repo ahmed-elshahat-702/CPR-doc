@@ -1,10 +1,10 @@
-import { useCanGoBack, useRouter } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useCanGoBack, useRouter } from "expo-router";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-import { triggerTapHaptic } from '@/services/feedback';
-import { strings } from '@/ui/strings.ar';
-import { colors, fontNames, layout, radius } from '@/ui/theme';
+import { triggerTapHaptic } from "@/services/feedback";
+import { strings } from "@/ui/strings.ar";
+import { colors, fontNames, layout, radius } from "@/ui/theme";
 
 export default function PrivacyScreen() {
   const router = useRouter();
@@ -15,12 +15,12 @@ export default function PrivacyScreen() {
     if (canGoBack) {
       router.back();
     } else {
-      router.replace('/');
+      router.replace("/");
     }
   };
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
       <View style={styles.content}>
         <Text style={styles.title}>{strings.privacy.title}</Text>
 
@@ -46,7 +46,10 @@ export default function PrivacyScreen() {
           accessibilityRole="button"
           accessibilityLabel={strings.privacy.back}
           onPress={handleBack}
-          style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
+          style={({ pressed }) => [
+            styles.backButton,
+            pressed && styles.pressed,
+          ]}
         >
           <Text style={styles.backButtonText}>{strings.privacy.back}</Text>
         </Pressable>
@@ -62,7 +65,7 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
-    direction: 'rtl',
+    direction: "rtl",
     paddingHorizontal: layout.screenPadding,
     paddingVertical: 28,
     gap: 14,
@@ -72,7 +75,6 @@ const styles = StyleSheet.create({
     fontFamily: fontNames.bold,
     fontSize: 28,
     lineHeight: 38,
-    textAlign: 'right',
   },
   scroll: {
     flex: 1,
@@ -92,35 +94,31 @@ const styles = StyleSheet.create({
     fontFamily: fontNames.regular,
     fontSize: 16,
     lineHeight: 24,
-    textAlign: 'right',
   },
   updatedText: {
     color: colors.muted,
     fontFamily: fontNames.regular,
     fontSize: 13,
     lineHeight: 20,
-    textAlign: 'right',
   },
   sectionTitle: {
     color: colors.text,
     fontFamily: fontNames.bold,
     fontSize: 18,
     lineHeight: 26,
-    textAlign: 'right',
   },
   sectionBody: {
     color: colors.muted,
     fontFamily: fontNames.regular,
     fontSize: 15,
     lineHeight: 24,
-    textAlign: 'right',
   },
   backButton: {
     minHeight: 60,
     borderRadius: radius.button,
     backgroundColor: colors.button,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     paddingHorizontal: 16,
     paddingVertical: 12,
   },
@@ -128,7 +126,7 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontFamily: fontNames.bold,
     fontSize: 18,
-    textAlign: 'center',
+    textAlign: "center",
   },
   pressed: {
     opacity: 0.8,

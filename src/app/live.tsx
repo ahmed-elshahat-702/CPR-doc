@@ -1,83 +1,98 @@
-import { setAudioModeAsync, useAudioPlayer } from 'expo-audio';
-import { Redirect } from 'expo-router';
-import { useKeepAwake } from 'expo-keep-awake';
-import { useEffect, useRef, useState } from 'react';
+import { setAudioModeAsync, useAudioPlayer } from "expo-audio";
+import { useKeepAwake } from "expo-keep-awake";
+import { Redirect } from "expo-router";
+import { useEffect, useRef, useState } from "react";
 import {
-  AppState,
-  BackHandler,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-  type LayoutChangeEvent,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+    AppState,
+    BackHandler,
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    Text,
+    View,
+    type LayoutChangeEvent,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-import type { LoadedSession } from '@/data/sessionRepository';
-import { hasClockMovedBackwards } from '@/domain/clock';
+import type { LoadedSession } from "@/data/sessionRepository";
+import { hasClockMovedBackwards } from "@/domain/clock";
 import type {
-  AirwayType,
-  AntiarrhythmicDrug,
-  DoseNumber,
-  Outcome,
-  ReversibleCauseId,
-  Rhythm,
-} from '@/domain/events';
-import { getLastUndoableEvent } from '@/domain/reducer';
-import { getAdrenalineReminder, getAntiarrhythmicReminder } from '@/domain/reminders';
+    AirwayType,
+    AntiarrhythmicDrug,
+    DoseNumber,
+    Outcome,
+    ReversibleCauseId,
+    Rhythm,
+} from "@/domain/events";
+import { getLastUndoableEvent } from "@/domain/reducer";
 import {
-  countShocks,
-  getCheckedCauseIds,
-  getCompressionMode,
-  getCycleTimer,
-  getElapsedSeconds,
-  getSecondsSinceLastEpinephrine,
-  hasRosc,
-} from '@/domain/selectors';
-import { getDueAlertCues } from '@/services/alertLogic';
+    getAdrenalineReminder,
+    getAntiarrhythmicReminder,
+} from "@/domain/reminders";
 import {
-  cancelSessionNotifications,
-  syncSessionNotifications,
-} from '@/services/alerts';
-import { triggerAlertHaptic, triggerTapHaptic } from '@/services/feedback';
-import { useMetronome } from '@/services/metronome';
-import { useSessionStore } from '@/state/sessionStore';
-import { useSettingsStore } from '@/state/settingsStore';
-import { useNow } from '@/state/useNow';
-import { getEventLabel } from '@/ui/eventLabels';
-import { formatDuration } from '@/ui/format';
+    countShocks,
+    getCheckedCauseIds,
+    getCompressionMode,
+    getCycleTimer,
+    getElapsedSeconds,
+    getSecondsSinceLastEpinephrine,
+    hasRosc,
+} from "@/domain/selectors";
+import { getDueAlertCues } from "@/services/alertLogic";
 import {
-  buildAdrenalineLogLabel,
-  buildAdrenalineView,
-  getCompressionModeLabel,
-  toggleCauseId,
-} from '@/ui/liveCopy';
+    cancelSessionNotifications,
+    syncSessionNotifications,
+} from "@/services/alerts";
+import { triggerAlertHaptic, triggerTapHaptic } from "@/services/feedback";
+import { useMetronome } from "@/services/metronome";
+import { useSessionStore } from "@/state/sessionStore";
+import { useSettingsStore } from "@/state/settingsStore";
+import { useNow } from "@/state/useNow";
+import { getEventLabel } from "@/ui/eventLabels";
+import { formatDuration } from "@/ui/format";
 import {
-  AirwaySheet,
-  AntiarrhythmicSheet,
-  CausesScreen,
-  EndSheet,
-  RhythmSheet,
-  ShockSheet,
-} from '@/ui/liveSheets';
-import { strings } from '@/ui/strings.ar';
-import { colors, fontNames, layout, radius } from '@/ui/theme';
+    buildAdrenalineLogLabel,
+    buildAdrenalineView,
+    getCompressionModeLabel,
+    toggleCauseId,
+} from "@/ui/liveCopy";
+import {
+    AirwaySheet,
+    AntiarrhythmicSheet,
+    CausesScreen,
+    EndSheet,
+    RhythmSheet,
+    ShockSheet,
+} from "@/ui/liveSheets";
+import { strings } from "@/ui/strings.ar";
+import { colors, fontNames, layout, radius } from "@/ui/theme";
 
-const ALERT_SOUND = require('../../assets/sounds/alert.wav') as number;
-const METRONOME_SOUND = require('../../assets/sounds/metronome.wav') as number;
+const ALERT_SOUND = require("../../assets/sounds/alert.wav") as number;
+const METRONOME_SOUND = require("../../assets/sounds/metronome.wav") as number;
 
-type SheetKind = 'rhythm' | 'shock' | 'antiarrhythmic' | 'airway' | 'causes' | 'end' | null;
+type SheetKind =
+  | "rhythm"
+  | "shock"
+  | "antiarrhythmic"
+  | "airway"
+  | "causes"
+  | "end"
+  | null;
 
 export default function LiveRoute() {
   const activeSession = useSessionStore((state) => state.activeSession);
-  const lastEndedSessionId = useSessionStore((state) => state.lastEndedSessionId);
+  const lastEndedSessionId = useSessionStore(
+    (state) => state.lastEndedSessionId,
+  );
 
   if (!activeSession) {
     if (lastEndedSessionId) {
       return (
         <Redirect
-          href={{ pathname: '/report', params: { sessionId: lastEndedSessionId } }}
+          href={{
+            pathname: "/report",
+            params: { sessionId: lastEndedSessionId },
+          }}
         />
       );
     }
@@ -100,21 +115,29 @@ function LiveSessionView({ activeSession }: { activeSession: LoadedSession }) {
   const logCauseCheck = useSessionStore((state) => state.logCauseCheck);
   const undoLastEvent = useSessionStore((state) => state.undoLastEvent);
   const endSession = useSessionStore((state) => state.endSession);
-  const flagClockBackwards = useSessionStore((state) => state.flagClockBackwards);
+  const flagClockBackwards = useSessionStore(
+    (state) => state.flagClockBackwards,
+  );
   const clearActionError = useSessionStore((state) => state.clearActionError);
 
   const metronomeRate = useSettingsStore((state) => state.metronomeRate);
   const metronomeSound = useSettingsStore((state) => state.metronomeSound);
   const alertSound = useSettingsStore((state) => state.alertSound);
   const vibration = useSettingsStore((state) => state.vibration);
-  const preferredCompressionMode = useSettingsStore((state) => state.compressionMode);
+  const preferredCompressionMode = useSettingsStore(
+    (state) => state.compressionMode,
+  );
   const isSavingSetting = useSettingsStore((state) => state.isSaving);
   const settingsError = useSettingsStore((state) => state.error);
-  const setMetronomeSound = useSettingsStore((state) => state.setMetronomeSound);
+  const setMetronomeSound = useSettingsStore(
+    (state) => state.setMetronomeSound,
+  );
   const clearSettingsError = useSettingsStore((state) => state.clearError);
 
   const [sheet, setSheet] = useState<SheetKind>(null);
-  const [clockWarning, setClockWarning] = useState(session.clockBackwardsAt !== null);
+  const [clockWarning, setClockWarning] = useState(
+    session.clockBackwardsAt !== null,
+  );
   const [availableHeight, setAvailableHeight] = useState<number | null>(null);
   const now = useNow();
   const alertPlayer = useAudioPlayer(ALERT_SOUND);
@@ -123,12 +146,12 @@ function LiveSessionView({ activeSession }: { activeSession: LoadedSession }) {
   const highestNowRef = useRef(now);
   const clockFlagRequestedRef = useRef(false);
 
-  useKeepAwake('cpr-live-session', { suppressDeactivateWarnings: true });
+  useKeepAwake("cpr-live-session", { suppressDeactivateWarnings: true });
 
   useEffect(() => {
     void setAudioModeAsync({
       playsInSilentMode: true,
-      interruptionMode: 'mixWithOthers',
+      interruptionMode: "mixWithOthers",
     }).catch(() => {});
   }, []);
 
@@ -137,13 +160,16 @@ function LiveSessionView({ activeSession }: { activeSession: LoadedSession }) {
       return undefined;
     }
 
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (!isSavingEvent) {
-        clearActionError();
-        setSheet(null);
-      }
-      return true;
-    });
+    const subscription = BackHandler.addEventListener(
+      "hardwareBackPress",
+      () => {
+        if (!isSavingEvent) {
+          clearActionError();
+          setSheet(null);
+        }
+        return true;
+      },
+    );
 
     return () => {
       subscription.remove();
@@ -159,16 +185,18 @@ function LiveSessionView({ activeSession }: { activeSession: LoadedSession }) {
   const cycle = getCycleTimer(state, now);
   const rosc = hasRosc(state);
   const shockCount = countShocks(state);
-  const considerAntiarrhythmic = getAntiarrhythmicReminder(state).status === 'consider';
+  const considerAntiarrhythmic =
+    getAntiarrhythmicReminder(state).status === "consider";
   const checkedCauseIds = getCheckedCauseIds(state);
   const compressionModeLabel = getCompressionModeLabel(
-    getCompressionMode(state, preferredCompressionMode)
+    getCompressionMode(state, preferredCompressionMode),
   );
   const adrenalineView = buildAdrenalineView(getAdrenalineReminder(state, now));
   const adrenalineElapsed = getSecondsSinceLastEpinephrine(state, now);
   const sheetAdrenalineTime =
-    adrenalineElapsed === null ? '--:--' : formatDuration(adrenalineElapsed);
-  const lastEvent = state.events.length > 0 ? state.events[state.events.length - 1] : null;
+    adrenalineElapsed === null ? "--:--" : formatDuration(adrenalineElapsed);
+  const lastEvent =
+    state.events.length > 0 ? state.events[state.events.length - 1] : null;
   const lastEventAt = lastEvent ? lastEvent.at : session.startedAt;
   const canUndo = getLastUndoableEvent(state) !== null;
   const logLabel = buildAdrenalineLogLabel();
@@ -179,15 +207,18 @@ function LiveSessionView({ activeSession }: { activeSession: LoadedSession }) {
   const handleLayout = (event: LayoutChangeEvent) => {
     const nextHeight = event.nativeEvent.layout.height;
     setAvailableHeight((current) =>
-      current !== null && Math.abs(current - nextHeight) < 1 ? current : nextHeight
+      current !== null && Math.abs(current - nextHeight) < 1
+        ? current
+        : nextHeight,
     );
   };
 
-  const toneTextStyle = adrenalineView.tone === 'due' ? styles.dueText : styles.lightText;
+  const toneTextStyle =
+    adrenalineView.tone === "due" ? styles.dueText : styles.lightText;
   const toneDetailStyle =
-    adrenalineView.tone === 'due'
+    adrenalineView.tone === "due"
       ? styles.dueText
-      : adrenalineView.tone === 'danger'
+      : adrenalineView.tone === "danger"
         ? styles.lightText
         : styles.mutedText;
 
@@ -228,7 +259,7 @@ function LiveSessionView({ activeSession }: { activeSession: LoadedSession }) {
 
   useEffect(() => {
     const fresh = getDueAlertCues(state, now).filter(
-      (cue) => !firedCueKeys.current.has(cue.key)
+      (cue) => !firedCueKeys.current.has(cue.key),
     );
     if (fresh.length === 0) {
       return;
@@ -236,7 +267,9 @@ function LiveSessionView({ activeSession }: { activeSession: LoadedSession }) {
     for (const cue of fresh) {
       firedCueKeys.current.add(cue.key);
     }
-    const severity = fresh.some((cue) => cue.severity === 'error') ? 'error' : 'warning';
+    const severity = fresh.some((cue) => cue.severity === "error")
+      ? "error"
+      : "warning";
     triggerAlertHaptic(severity);
     if (alertSound) {
       void alertPlayer
@@ -253,9 +286,12 @@ function LiveSessionView({ activeSession }: { activeSession: LoadedSession }) {
   }, [state, alertSound, vibration]);
 
   useEffect(() => {
-    const subscription = AppState.addEventListener('change', (nextState) => {
-      if (nextState === 'active') {
-        void syncSessionNotifications(state, Date.now(), { alertSound, vibration });
+    const subscription = AppState.addEventListener("change", (nextState) => {
+      if (nextState === "active") {
+        void syncSessionNotifications(state, Date.now(), {
+          alertSound,
+          vibration,
+        });
       }
     });
     return () => {
@@ -267,7 +303,7 @@ function LiveSessionView({ activeSession }: { activeSession: LoadedSession }) {
     () => () => {
       void cancelSessionNotifications();
     },
-    [session.id]
+    [session.id],
   );
 
   const openSheet = (next: Exclude<SheetKind, null>) => {
@@ -302,7 +338,10 @@ function LiveSessionView({ activeSession }: { activeSession: LoadedSession }) {
     void runSheetAction(() => logShock(energyJ));
   };
 
-  const handleAntiarrhythmic = (drug: AntiarrhythmicDrug, doseNumber: DoseNumber) => {
+  const handleAntiarrhythmic = (
+    drug: AntiarrhythmicDrug,
+    doseNumber: DoseNumber,
+  ) => {
     void runSheetAction(() => logAntiarrhythmic(drug, doseNumber));
   };
 
@@ -341,7 +380,7 @@ function LiveSessionView({ activeSession }: { activeSession: LoadedSession }) {
   };
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
       <View
         style={[styles.content, isCompact && styles.contentCompact]}
         onLayout={handleLayout}
@@ -357,14 +396,21 @@ function LiveSessionView({ activeSession }: { activeSession: LoadedSession }) {
               accessibilityLabel={`${strings.settings.compressions}: ${compressionModeLabel}`}
               style={styles.compressionRow}
             >
-              <Text style={styles.compressionLabel}>{strings.settings.compressions}</Text>
-              <Text style={styles.compressionValue}>{compressionModeLabel}</Text>
+              <Text style={styles.compressionLabel}>
+                {strings.settings.compressions}
+              </Text>
+              <Text style={styles.compressionValue}>
+                {compressionModeLabel}
+              </Text>
             </View>
           </View>
           <Pressable
             accessibilityRole="switch"
             accessibilityLabel={strings.live.actions.metronomeA11y}
-            accessibilityState={{ checked: metronomeSound, disabled: isSavingSetting }}
+            accessibilityState={{
+              checked: metronomeSound,
+              disabled: isSavingSetting,
+            }}
             disabled={isSavingSetting}
             onPress={handleToggleMetronome}
             style={({ pressed }) => [
@@ -374,7 +420,9 @@ function LiveSessionView({ activeSession }: { activeSession: LoadedSession }) {
               isSavingSetting && styles.disabled,
             ]}
           >
-            <Text style={styles.metronomeToggleTitle}>{strings.live.actions.metronome}</Text>
+            <Text style={styles.metronomeToggleTitle}>
+              {strings.live.actions.metronome}
+            </Text>
             <Text style={styles.metronomeToggleState}>
               {metronomeSound
                 ? strings.live.actions.metronomeOn
@@ -393,7 +441,9 @@ function LiveSessionView({ activeSession }: { activeSession: LoadedSession }) {
         >
           {clockBackwardsFlagged ? (
             <View style={styles.clockWarning} accessibilityRole="alert">
-              <Text style={styles.clockWarningText}>{strings.live.clockBackwards}</Text>
+              <Text style={styles.clockWarningText}>
+                {strings.live.clockBackwards}
+              </Text>
             </View>
           ) : null}
 
@@ -412,7 +462,9 @@ function LiveSessionView({ activeSession }: { activeSession: LoadedSession }) {
                   cycle.isDue && styles.dueText,
                 ]}
               >
-                {cycle.isDue ? strings.live.cycleDueLabel : strings.live.cycleRemainingLabel}
+                {cycle.isDue
+                  ? strings.live.cycleDueLabel
+                  : strings.live.cycleRemainingLabel}
               </Text>
               <Text
                 style={[
@@ -425,14 +477,26 @@ function LiveSessionView({ activeSession }: { activeSession: LoadedSession }) {
               </Text>
             </View>
           ) : (
-            <View style={[styles.cycleCard, isCompact && styles.cycleCardCompact]}>
-              <Text style={[styles.cycleLabel, isCompact && styles.cycleLabelCompact]}>
-                {rosc ? strings.live.roscDetail : strings.live.cycleRemainingLabel}
+            <View
+              style={[styles.cycleCard, isCompact && styles.cycleCardCompact]}
+            >
+              <Text
+                style={[
+                  styles.cycleLabel,
+                  isCompact && styles.cycleLabelCompact,
+                ]}
+              >
+                {rosc
+                  ? strings.live.roscDetail
+                  : strings.live.cycleRemainingLabel}
               </Text>
               <Text
-                style={[styles.cycleStopped, isCompact && styles.cycleStoppedCompact]}
+                style={[
+                  styles.cycleStopped,
+                  isCompact && styles.cycleStoppedCompact,
+                ]}
               >
-                {rosc ? strings.events.rosc : '--:--'}
+                {rosc ? strings.events.rosc : "--:--"}
               </Text>
             </View>
           )}
@@ -441,8 +505,8 @@ function LiveSessionView({ activeSession }: { activeSession: LoadedSession }) {
             style={[
               styles.adrenalineCard,
               isCompact && styles.adrenalineCardCompact,
-              adrenalineView.tone === 'due' && styles.dueCard,
-              adrenalineView.tone === 'danger' && styles.dangerCard,
+              adrenalineView.tone === "due" && styles.dueCard,
+              adrenalineView.tone === "danger" && styles.dangerCard,
             ]}
           >
             <View style={styles.adrenalineHeader}>
@@ -477,7 +541,10 @@ function LiveSessionView({ activeSession }: { activeSession: LoadedSession }) {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={logLabel}
-              accessibilityState={{ disabled: isSavingEvent, busy: isSavingEvent }}
+              accessibilityState={{
+                disabled: isSavingEvent,
+                busy: isSavingEvent,
+              }}
               disabled={isSavingEvent}
               onPress={() => {
                 triggerTapHaptic();
@@ -486,7 +553,7 @@ function LiveSessionView({ activeSession }: { activeSession: LoadedSession }) {
               style={({ pressed }) => [
                 styles.adrenalineButton,
                 isCompact && styles.adrenalineButtonCompact,
-                adrenalineView.tone !== 'neutral' && styles.darkButton,
+                adrenalineView.tone !== "neutral" && styles.darkButton,
                 pressed && !isSavingEvent && styles.pressed,
                 isSavingEvent && styles.disabled,
               ]}
@@ -495,125 +562,150 @@ function LiveSessionView({ activeSession }: { activeSession: LoadedSession }) {
             </Pressable>
           </View>
 
-          <View style={[styles.actionGrid, isCompact && styles.actionGridCompact]}>
-            <View style={[styles.actionRow, isCompact && styles.actionRowCompact]}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={
-                shockCount > 0
-                  ? `${strings.live.actions.shock} ${shockCount}`
-                  : strings.live.actions.shock
-              }
-              accessibilityState={{ disabled: isSavingEvent }}
-              disabled={isSavingEvent}
-              onPress={() => openSheet('shock')}
-              style={({ pressed }) => [
-                styles.actionButton,
-                styles.shockButton,
-                pressed && !isSavingEvent && styles.pressed,
-                isSavingEvent && styles.disabled,
-              ]}
+          <View
+            style={[styles.actionGrid, isCompact && styles.actionGridCompact]}
+          >
+            <View
+              style={[styles.actionRow, isCompact && styles.actionRowCompact]}
             >
-              <Text style={styles.actionText}>{strings.live.actions.shock}</Text>
-              {shockCount > 0 ? (
-                <View style={styles.countBadge}>
-                  <Text style={styles.countBadgeText}>{shockCount}</Text>
-                </View>
-              ) : null}
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={strings.live.actions.rhythm}
-              accessibilityState={{ disabled: isSavingEvent }}
-              disabled={isSavingEvent}
-              onPress={() => openSheet('rhythm')}
-              style={({ pressed }) => [
-                styles.actionButton,
-                pressed && !isSavingEvent && styles.pressed,
-                isSavingEvent && styles.disabled,
-              ]}
-            >
-              <Text style={styles.actionText}>{strings.live.actions.rhythm}</Text>
-            </Pressable>
-          </View>
-          <View style={[styles.actionRow, isCompact && styles.actionRowCompact]}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={
-                considerAntiarrhythmic
-                  ? `${strings.live.actions.amiodarone} - ${strings.live.actions.antiarrhythmicReminder}`
-                  : strings.live.actions.amiodarone
-              }
-              accessibilityState={{ disabled: isSavingEvent }}
-              disabled={isSavingEvent}
-              onPress={() => openSheet('antiarrhythmic')}
-              style={({ pressed }) => [
-                styles.actionButton,
-                styles.amiodaroneButton,
-                considerAntiarrhythmic && styles.considerButton,
-                pressed && !isSavingEvent && styles.pressed,
-                isSavingEvent && styles.disabled,
-              ]}
-            >
-              <Text style={[styles.actionText, considerAntiarrhythmic && styles.dueText]}>
-                {strings.live.actions.amiodarone}
-              </Text>
-              {considerAntiarrhythmic ? (
-                <Text style={[styles.actionReminderText, styles.dueText]}>
-                  {strings.live.actions.antiarrhythmicHint}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  shockCount > 0
+                    ? `${strings.live.actions.shock} ${shockCount}`
+                    : strings.live.actions.shock
+                }
+                accessibilityState={{ disabled: isSavingEvent }}
+                disabled={isSavingEvent}
+                onPress={() => openSheet("shock")}
+                style={({ pressed }) => [
+                  styles.actionButton,
+                  styles.shockButton,
+                  pressed && !isSavingEvent && styles.pressed,
+                  isSavingEvent && styles.disabled,
+                ]}
+              >
+                <Text style={styles.actionText}>
+                  {strings.live.actions.shock}
                 </Text>
-              ) : null}
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={strings.live.actions.airway}
-              accessibilityState={{ disabled: isSavingEvent }}
-              disabled={isSavingEvent}
-              onPress={() => openSheet('airway')}
-              style={({ pressed }) => [
-                styles.actionButton,
-                pressed && !isSavingEvent && styles.pressed,
-                isSavingEvent && styles.disabled,
-              ]}
+                {shockCount > 0 ? (
+                  <View style={styles.countBadge}>
+                    <Text style={styles.countBadgeText}>{shockCount}</Text>
+                  </View>
+                ) : null}
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={strings.live.actions.rhythm}
+                accessibilityState={{ disabled: isSavingEvent }}
+                disabled={isSavingEvent}
+                onPress={() => openSheet("rhythm")}
+                style={({ pressed }) => [
+                  styles.actionButton,
+                  pressed && !isSavingEvent && styles.pressed,
+                  isSavingEvent && styles.disabled,
+                ]}
+              >
+                <Text style={styles.actionText}>
+                  {strings.live.actions.rhythm}
+                </Text>
+              </Pressable>
+            </View>
+            <View
+              style={[styles.actionRow, isCompact && styles.actionRowCompact]}
             >
-              <Text style={styles.actionText}>{strings.live.actions.airway}</Text>
-            </Pressable>
-          </View>
-          <View style={[styles.actionRow, isCompact && styles.actionRowCompact]}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={strings.live.actions.causes}
-              accessibilityState={{ disabled: isSavingEvent }}
-              disabled={isSavingEvent}
-              onPress={() => openSheet('causes')}
-              style={({ pressed }) => [
-                styles.actionButton,
-                pressed && !isSavingEvent && styles.pressed,
-                isSavingEvent && styles.disabled,
-              ]}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  considerAntiarrhythmic
+                    ? `${strings.live.actions.amiodarone} - ${strings.live.actions.antiarrhythmicReminder}`
+                    : strings.live.actions.amiodarone
+                }
+                accessibilityState={{ disabled: isSavingEvent }}
+                disabled={isSavingEvent}
+                onPress={() => openSheet("antiarrhythmic")}
+                style={({ pressed }) => [
+                  styles.actionButton,
+                  styles.amiodaroneButton,
+                  considerAntiarrhythmic && styles.considerButton,
+                  pressed && !isSavingEvent && styles.pressed,
+                  isSavingEvent && styles.disabled,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.actionText,
+                    considerAntiarrhythmic && styles.dueText,
+                  ]}
+                >
+                  {strings.live.actions.amiodarone}
+                </Text>
+                {considerAntiarrhythmic ? (
+                  <Text style={[styles.actionReminderText, styles.dueText]}>
+                    {strings.live.actions.antiarrhythmicHint}
+                  </Text>
+                ) : null}
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={strings.live.actions.airway}
+                accessibilityState={{ disabled: isSavingEvent }}
+                disabled={isSavingEvent}
+                onPress={() => openSheet("airway")}
+                style={({ pressed }) => [
+                  styles.actionButton,
+                  pressed && !isSavingEvent && styles.pressed,
+                  isSavingEvent && styles.disabled,
+                ]}
+              >
+                <Text style={styles.actionText}>
+                  {strings.live.actions.airway}
+                </Text>
+              </Pressable>
+            </View>
+            <View
+              style={[styles.actionRow, isCompact && styles.actionRowCompact]}
             >
-              <Text style={styles.actionText}>{strings.live.actions.causes}</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={
-                rosc ? strings.live.actions.roscLogged : strings.live.actions.rosc
-              }
-              accessibilityState={{ disabled: isSavingEvent || rosc }}
-              disabled={isSavingEvent || rosc}
-              onPress={handleGridRosc}
-              style={({ pressed }) => [
-                styles.actionButton,
-                styles.roscButton,
-                pressed && !isSavingEvent && !rosc && styles.pressed,
-                (isSavingEvent || rosc) && styles.disabled,
-              ]}
-            >
-              <Text style={styles.actionText}>
-                {rosc ? strings.live.actions.roscLogged : strings.live.actions.rosc}
-              </Text>
-            </Pressable>
-          </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={strings.live.actions.causes}
+                accessibilityState={{ disabled: isSavingEvent }}
+                disabled={isSavingEvent}
+                onPress={() => openSheet("causes")}
+                style={({ pressed }) => [
+                  styles.actionButton,
+                  pressed && !isSavingEvent && styles.pressed,
+                  isSavingEvent && styles.disabled,
+                ]}
+              >
+                <Text style={styles.actionText}>
+                  {strings.live.actions.causes}
+                </Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  rosc
+                    ? strings.live.actions.roscLogged
+                    : strings.live.actions.rosc
+                }
+                accessibilityState={{ disabled: isSavingEvent || rosc }}
+                disabled={isSavingEvent || rosc}
+                onPress={handleGridRosc}
+                style={({ pressed }) => [
+                  styles.actionButton,
+                  styles.roscButton,
+                  pressed && !isSavingEvent && !rosc && styles.pressed,
+                  (isSavingEvent || rosc) && styles.disabled,
+                ]}
+              >
+                <Text style={styles.actionText}>
+                  {rosc
+                    ? strings.live.actions.roscLogged
+                    : strings.live.actions.rosc}
+                </Text>
+              </Pressable>
+            </View>
           </View>
 
           {actionError && sheet === null ? (
@@ -626,7 +718,7 @@ function LiveSessionView({ activeSession }: { activeSession: LoadedSession }) {
 
         <View style={styles.lastEventRow}>
           <Text style={styles.lastEventLabel} numberOfLines={1}>
-            {`${strings.live.lastEvent}: ${lastEvent ? getEventLabel(lastEvent) : ''}`}
+            {`${strings.live.lastEvent}: ${lastEvent ? getEventLabel(lastEvent) : ""}`}
           </Text>
           <Text style={styles.lastEventTime}>
             {formatDuration((lastEventAt - session.startedAt) / 1000)}
@@ -646,26 +738,30 @@ function LiveSessionView({ activeSession }: { activeSession: LoadedSession }) {
               (!canUndo || isSavingEvent) && styles.disabled,
             ]}
           >
-            <Text style={styles.footerButtonText}>{strings.live.actions.undo}</Text>
+            <Text style={styles.footerButtonText}>
+              {strings.live.actions.undo}
+            </Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={strings.live.actions.end}
             accessibilityState={{ disabled: isSavingEvent }}
             disabled={isSavingEvent}
-            onPress={() => openSheet('end')}
+            onPress={() => openSheet("end")}
             style={({ pressed }) => [
               styles.footerButton,
               pressed && !isSavingEvent && styles.pressed,
               isSavingEvent && styles.disabled,
             ]}
           >
-            <Text style={styles.footerButtonText}>{strings.live.actions.end}</Text>
+            <Text style={styles.footerButtonText}>
+              {strings.live.actions.end}
+            </Text>
           </Pressable>
         </View>
       </View>
 
-      {sheet === 'rhythm' ? (
+      {sheet === "rhythm" ? (
         <RhythmSheet
           totalTime={totalTime}
           adrenalineTime={sheetAdrenalineTime}
@@ -678,7 +774,7 @@ function LiveSessionView({ activeSession }: { activeSession: LoadedSession }) {
         />
       ) : null}
 
-      {sheet === 'shock' ? (
+      {sheet === "shock" ? (
         <ShockSheet
           totalTime={totalTime}
           adrenalineTime={sheetAdrenalineTime}
@@ -690,7 +786,7 @@ function LiveSessionView({ activeSession }: { activeSession: LoadedSession }) {
         />
       ) : null}
 
-      {sheet === 'antiarrhythmic' ? (
+      {sheet === "antiarrhythmic" ? (
         <AntiarrhythmicSheet
           totalTime={totalTime}
           adrenalineTime={sheetAdrenalineTime}
@@ -702,7 +798,7 @@ function LiveSessionView({ activeSession }: { activeSession: LoadedSession }) {
         />
       ) : null}
 
-      {sheet === 'airway' ? (
+      {sheet === "airway" ? (
         <AirwaySheet
           totalTime={totalTime}
           adrenalineTime={sheetAdrenalineTime}
@@ -713,7 +809,7 @@ function LiveSessionView({ activeSession }: { activeSession: LoadedSession }) {
         />
       ) : null}
 
-      {sheet === 'causes' ? (
+      {sheet === "causes" ? (
         <CausesScreen
           checkedCauseIds={checkedCauseIds}
           disabled={isSavingEvent}
@@ -723,7 +819,7 @@ function LiveSessionView({ activeSession }: { activeSession: LoadedSession }) {
         />
       ) : null}
 
-      {sheet === 'end' ? (
+      {sheet === "end" ? (
         <EndSheet
           totalTime={totalTime}
           adrenalineTime={sheetAdrenalineTime}
@@ -744,7 +840,7 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
-    direction: 'rtl',
+    direction: "rtl",
     paddingHorizontal: layout.screenPadding,
     paddingVertical: 28,
     gap: 14,
@@ -764,9 +860,9 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   totalRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     gap: 12,
   },
   totalColumn: {
@@ -774,13 +870,13 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   totalInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 10,
   },
   compressionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 6,
   },
   compressionLabel: {
@@ -788,36 +884,34 @@ const styles = StyleSheet.create({
     fontFamily: fontNames.regular,
     fontSize: 13,
     lineHeight: 18,
-    textAlign: 'right',
   },
   compressionValue: {
     color: colors.text,
     fontFamily: fontNames.bold,
     fontSize: 13,
     lineHeight: 18,
-    writingDirection: 'ltr',
-    fontVariant: ['tabular-nums'],
+    writingDirection: "ltr",
+    fontVariant: ["tabular-nums"],
   },
   totalLabel: {
     color: colors.text,
     fontFamily: fontNames.regular,
     fontSize: 16,
-    textAlign: 'right',
   },
   totalTime: {
     color: colors.text,
     fontFamily: fontNames.bold,
     fontSize: 24,
-    writingDirection: 'ltr',
-    fontVariant: ['tabular-nums'],
+    writingDirection: "ltr",
+    fontVariant: ["tabular-nums"],
   },
   metronomeToggle: {
     minHeight: 56,
     minWidth: 98,
     borderRadius: radius.button,
     backgroundColor: colors.button,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
@@ -837,25 +931,25 @@ const styles = StyleSheet.create({
     fontFamily: fontNames.bold,
     fontSize: 14,
     lineHeight: 20,
-    textAlign: 'center',
+    textAlign: "center",
   },
   metronomeToggleTitle: {
     color: colors.text,
     fontFamily: fontNames.bold,
     fontSize: 15,
-    textAlign: 'center',
+    textAlign: "center",
   },
   metronomeToggleState: {
     color: colors.muted,
     fontFamily: fontNames.regular,
     fontSize: 13,
-    textAlign: 'center',
+    textAlign: "center",
   },
   cycleCard: {
     backgroundColor: colors.surface,
     borderRadius: radius.card,
     padding: 16,
-    alignItems: 'center',
+    alignItems: "center",
     gap: 4,
   },
   cycleCardCompact: {
@@ -879,22 +973,22 @@ const styles = StyleSheet.create({
     fontFamily: fontNames.regular,
     fontSize: 16,
     lineHeight: 24,
-    textAlign: 'center',
+    textAlign: "center",
   },
   cycleTime: {
     color: colors.text,
     fontFamily: fontNames.bold,
     fontSize: 80,
     lineHeight: 96,
-    writingDirection: 'ltr',
-    fontVariant: ['tabular-nums'],
+    writingDirection: "ltr",
+    fontVariant: ["tabular-nums"],
   },
   cycleStopped: {
     color: colors.text,
     fontFamily: fontNames.bold,
     fontSize: 48,
     lineHeight: 60,
-    writingDirection: 'ltr',
+    writingDirection: "ltr",
   },
   dueCard: {
     backgroundColor: colors.due,
@@ -936,35 +1030,33 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   adrenalineHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     gap: 12,
   },
   adrenalineTitle: {
     fontFamily: fontNames.bold,
     fontSize: 20,
     flexShrink: 1,
-    textAlign: 'right',
   },
   adrenalineTime: {
     fontFamily: fontNames.bold,
     fontSize: 28,
-    writingDirection: 'ltr',
-    fontVariant: ['tabular-nums'],
+    writingDirection: "ltr",
+    fontVariant: ["tabular-nums"],
   },
   adrenalineDetail: {
     fontFamily: fontNames.regular,
     fontSize: 15,
     lineHeight: 22,
-    textAlign: 'right',
   },
   adrenalineButton: {
     minHeight: 60,
     borderRadius: radius.button,
     backgroundColor: colors.button,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     paddingHorizontal: 16,
     paddingVertical: 12,
     marginTop: 4,
@@ -973,10 +1065,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.dueText,
   },
   adrenalineButtonText: {
-    color: '#FFFFFF',
+    color: "#FFFFFF",
     fontFamily: fontNames.bold,
     fontSize: 18,
-    textAlign: 'center',
+    textAlign: "center",
   },
   actionGrid: {
     gap: 10,
@@ -985,7 +1077,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   actionRow: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: 10,
   },
   actionRowCompact: {
@@ -996,9 +1088,9 @@ const styles = StyleSheet.create({
     minHeight: 64,
     borderRadius: radius.button,
     backgroundColor: colors.button,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
     paddingHorizontal: 12,
     gap: 8,
   },
@@ -1009,7 +1101,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.success,
   },
   amiodaroneButton: {
-    flexDirection: 'column',
+    flexDirection: "column",
     gap: 2,
   },
   considerButton: {
@@ -1019,27 +1111,27 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontFamily: fontNames.bold,
     fontSize: 18,
-    textAlign: 'center',
+    textAlign: "center",
   },
   actionReminderText: {
     fontFamily: fontNames.bold,
     fontSize: 12,
-    textAlign: 'center',
+    textAlign: "center",
   },
   countBadge: {
     minWidth: 26,
     height: 26,
     borderRadius: 13,
     paddingHorizontal: 7,
-    backgroundColor: 'rgba(0, 0, 0, 0.28)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: "rgba(0, 0, 0, 0.28)",
+    alignItems: "center",
+    justifyContent: "center",
   },
   countBadgeText: {
     color: colors.text,
     fontFamily: fontNames.bold,
     fontSize: 14,
-    fontVariant: ['tabular-nums'],
+    fontVariant: ["tabular-nums"],
   },
   pressed: {
     opacity: 0.8,
@@ -1051,15 +1143,14 @@ const styles = StyleSheet.create({
     color: colors.due,
     fontFamily: fontNames.regular,
     fontSize: 14,
-    textAlign: 'right',
   },
   spacer: {
     flex: 1,
   },
   lastEventRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     gap: 12,
   },
   lastEventLabel: {
@@ -1067,17 +1158,16 @@ const styles = StyleSheet.create({
     fontFamily: fontNames.regular,
     fontSize: 16,
     flexShrink: 1,
-    textAlign: 'right',
   },
   lastEventTime: {
     color: colors.text,
     fontFamily: fontNames.regular,
     fontSize: 16,
-    writingDirection: 'ltr',
-    fontVariant: ['tabular-nums'],
+    writingDirection: "ltr",
+    fontVariant: ["tabular-nums"],
   },
   bottomActions: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: 10,
   },
   footerButton: {
@@ -1085,8 +1175,8 @@ const styles = StyleSheet.create({
     minHeight: 56,
     borderRadius: radius.button,
     backgroundColor: colors.button,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     paddingHorizontal: 16,
     paddingVertical: 10,
   },
@@ -1094,6 +1184,6 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontFamily: fontNames.bold,
     fontSize: 18,
-    textAlign: 'center',
+    textAlign: "center",
   },
 });

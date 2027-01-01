@@ -1,12 +1,12 @@
-import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from "expo-router";
+import { useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-import { triggerTapHaptic } from '@/services/feedback';
-import { useSettingsStore } from '@/state/settingsStore';
-import { strings } from '@/ui/strings.ar';
-import { colors, fontNames, layout, radius } from '@/ui/theme';
+import { triggerTapHaptic } from "@/services/feedback";
+import { useSettingsStore } from "@/state/settingsStore";
+import { strings } from "@/ui/strings.ar";
+import { colors, fontNames, layout, radius } from "@/ui/theme";
 
 export default function DisclaimerScreen() {
   const router = useRouter();
@@ -24,7 +24,7 @@ export default function DisclaimerScreen() {
     try {
       const saved = await acceptDisclaimer();
       if (saved) {
-        router.replace('/');
+        router.replace("/");
       } else {
         setFailed(true);
       }
@@ -34,7 +34,7 @@ export default function DisclaimerScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
       <View style={styles.content}>
         <ScrollView
           style={styles.scroll}
@@ -54,15 +54,22 @@ export default function DisclaimerScreen() {
             accessibilityLabel={strings.disclaimer.privacyLink}
             onPress={() => {
               triggerTapHaptic();
-              router.push('/privacy');
+              router.push("/privacy");
             }}
-            style={({ pressed }) => [styles.privacyLink, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.privacyLink,
+              pressed && styles.pressed,
+            ]}
           >
-            <Text style={styles.privacyLinkText}>{strings.disclaimer.privacyLink}</Text>
+            <Text style={styles.privacyLinkText}>
+              {strings.disclaimer.privacyLink}
+            </Text>
           </Pressable>
         </ScrollView>
 
-        {failed ? <Text style={styles.errorText}>{strings.disclaimer.saveError}</Text> : null}
+        {failed ? (
+          <Text style={styles.errorText}>{strings.disclaimer.saveError}</Text>
+        ) : null}
 
         <Pressable
           accessibilityRole="button"
@@ -79,7 +86,9 @@ export default function DisclaimerScreen() {
           ]}
         >
           <Text style={styles.acceptButtonText}>
-            {isAccepting ? strings.disclaimer.accepting : strings.disclaimer.accept}
+            {isAccepting
+              ? strings.disclaimer.accepting
+              : strings.disclaimer.accept}
           </Text>
         </Pressable>
       </View>
@@ -94,7 +103,7 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
-    direction: 'rtl',
+    direction: "rtl",
     paddingHorizontal: layout.screenPadding,
     paddingVertical: 28,
     gap: 14,
@@ -111,7 +120,6 @@ const styles = StyleSheet.create({
     fontFamily: fontNames.bold,
     fontSize: 28,
     lineHeight: 38,
-    textAlign: 'right',
   },
   card: {
     backgroundColor: colors.surface,
@@ -123,14 +131,13 @@ const styles = StyleSheet.create({
     fontFamily: fontNames.regular,
     fontSize: 16,
     lineHeight: 24,
-    textAlign: 'right',
   },
   privacyLink: {
     minHeight: layout.minTouch,
     borderRadius: radius.button,
     backgroundColor: colors.button,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     paddingHorizontal: 16,
     paddingVertical: 12,
   },
@@ -138,21 +145,20 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontFamily: fontNames.bold,
     fontSize: 18,
-    textAlign: 'center',
+    textAlign: "center",
   },
   errorText: {
     color: colors.due,
     fontFamily: fontNames.regular,
     fontSize: 14,
     lineHeight: 20,
-    textAlign: 'right',
   },
   acceptButton: {
     minHeight: 60,
     borderRadius: radius.button,
     backgroundColor: colors.success,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     paddingHorizontal: 16,
     paddingVertical: 12,
   },
@@ -160,7 +166,7 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontFamily: fontNames.bold,
     fontSize: 18,
-    textAlign: 'center',
+    textAlign: "center",
   },
   pressed: {
     opacity: 0.8,

@@ -1,19 +1,26 @@
-import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from "expo-router";
+import { useEffect, useState } from "react";
+import {
+    BackHandler,
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    Text,
+    View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 import {
-  deleteSession,
-  listEndedSessions,
-  type SessionRecord,
-} from '@/data/sessionRepository';
-import { triggerTapHaptic } from '@/services/feedback';
-import { useSessionStore } from '@/state/sessionStore';
-import { formatDuration, formatShortDate } from '@/ui/format';
-import { getOutcomeLabel } from '@/ui/reportCopy';
-import { strings } from '@/ui/strings.ar';
-import { colors, fontNames, layout, radius } from '@/ui/theme';
+    deleteSession,
+    listEndedSessions,
+    type SessionRecord,
+} from "@/data/sessionRepository";
+import { triggerTapHaptic } from "@/services/feedback";
+import { useSessionStore } from "@/state/sessionStore";
+import { formatDuration, formatShortDate } from "@/ui/format";
+import { getOutcomeLabel } from "@/ui/reportCopy";
+import { strings } from "@/ui/strings.ar";
+import { colors, fontNames, layout, radius } from "@/ui/theme";
 
 type HistoryResult = {
   sessions: SessionRecord[];
@@ -38,12 +45,14 @@ export default function HistoryScreen() {
 
   const [result, setResult] = useState<HistoryResult | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
-  const [pendingDelete, setPendingDelete] = useState<SessionRecord | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<SessionRecord | null>(
+    null,
+  );
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteFailed, setDeleteFailed] = useState(false);
 
   useEffect(() => {
-    if (status !== 'ready' || !db) {
+    if (status !== "ready" || !db) {
       return undefined;
     }
 
@@ -70,28 +79,31 @@ export default function HistoryScreen() {
       return undefined;
     }
 
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (!isDeleting) {
-        setDeleteFailed(false);
-        setPendingDelete(null);
-      }
-      return true;
-    });
+    const subscription = BackHandler.addEventListener(
+      "hardwareBackPress",
+      () => {
+        if (!isDeleting) {
+          setDeleteFailed(false);
+          setPendingDelete(null);
+        }
+        return true;
+      },
+    );
 
     return () => {
       subscription.remove();
     };
   }, [pendingDelete, isDeleting]);
 
-  const appLoading = status === 'idle' || status === 'loading';
-  const loadFailed = status === 'error' || Boolean(result?.failed);
+  const appLoading = status === "idle" || status === "loading";
+  const loadFailed = status === "error" || Boolean(result?.failed);
   const loading = appLoading || (!loadFailed && result === null);
   const endedSessions = result?.sessions ?? [];
 
   const handleRetryLoad = () => {
     triggerTapHaptic();
     setResult(null);
-    if (status === 'error') {
+    if (status === "error") {
       void initialize();
     } else {
       setReloadKey((key) => key + 1);
@@ -103,13 +115,13 @@ export default function HistoryScreen() {
     if (router.canGoBack()) {
       router.back();
     } else {
-      router.replace('/');
+      router.replace("/");
     }
   };
 
   const handleOpenReport = (session: SessionRecord) => {
     triggerTapHaptic();
-    router.push({ pathname: '/report', params: { sessionId: session.id } });
+    router.push({ pathname: "/report", params: { sessionId: session.id } });
   };
 
   const handleStartCpr = async () => {
@@ -119,7 +131,7 @@ export default function HistoryScreen() {
     triggerTapHaptic();
     const started = await startNewSession();
     if (started) {
-      router.replace('/live');
+      router.replace("/live");
     }
   };
 
@@ -148,17 +160,17 @@ export default function HistoryScreen() {
     try {
       const deleted = await deleteSession(db, pendingDelete.id);
       if (!deleted) {
-        throw new Error('Session was not deleted.');
+        throw new Error("Session was not deleted.");
       }
       setResult((current) =>
         current
           ? {
               ...current,
               sessions: current.sessions.filter(
-                (session) => session.id !== pendingDelete.id
+                (session) => session.id !== pendingDelete.id,
               ),
             }
-          : current
+          : current,
       );
       setPendingDelete(null);
     } catch {
@@ -170,7 +182,7 @@ export default function HistoryScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+      <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
         <View style={styles.centerFill}>
           <Text style={styles.subtitle}>{strings.history.loading}</Text>
         </View>
@@ -180,24 +192,34 @@ export default function HistoryScreen() {
 
   if (loadFailed) {
     return (
-      <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+      <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
         <View style={styles.messageContent}>
           <Text style={styles.title}>{strings.history.loadError}</Text>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={strings.history.retry}
             onPress={handleRetryLoad}
-            style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.secondaryButton,
+              pressed && styles.pressed,
+            ]}
           >
-            <Text style={styles.secondaryButtonText}>{strings.history.retry}</Text>
+            <Text style={styles.secondaryButtonText}>
+              {strings.history.retry}
+            </Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={strings.history.back}
             onPress={handleBack}
-            style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.backButton,
+              pressed && styles.pressed,
+            ]}
           >
-            <Text style={styles.secondaryButtonText}>{strings.history.back}</Text>
+            <Text style={styles.secondaryButtonText}>
+              {strings.history.back}
+            </Text>
           </Pressable>
         </View>
       </SafeAreaView>
@@ -205,7 +227,7 @@ export default function HistoryScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
       <View style={styles.content}>
         <View style={styles.header}>
           <Text style={styles.title}>{strings.history.title}</Text>
@@ -218,22 +240,35 @@ export default function HistoryScreen() {
               <Text style={styles.emptyText}>{strings.history.empty}</Text>
             </View>
             <View style={styles.spacer} />
-            {startError ? <Text style={styles.errorText}>{strings.start.startError}</Text> : null}
+            {startError ? (
+              <Text style={styles.errorText}>{strings.start.startError}</Text>
+            ) : null}
           </>
         ) : (
-          <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
+          <ScrollView
+            style={styles.list}
+            contentContainerStyle={styles.listContent}
+          >
             {endedSessions.map((session) => {
               const dateText = formatShortDate(session.startedAt);
-              const durationText = formatDuration(sessionDurationSeconds(session));
+              const durationText = formatDuration(
+                sessionDurationSeconds(session),
+              );
               const outcomeText = getOutcomeLabel(session.outcome);
 
               return (
                 <View key={session.id} style={styles.card}>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={strings.history.openA11y(dateText, outcomeText)}
+                    accessibilityLabel={strings.history.openA11y(
+                      dateText,
+                      outcomeText,
+                    )}
                     onPress={() => handleOpenReport(session)}
-                    style={({ pressed }) => [styles.cardTop, pressed && styles.pressed]}
+                    style={({ pressed }) => [
+                      styles.cardTop,
+                      pressed && styles.pressed,
+                    ]}
                   >
                     <Text style={styles.dateText}>{dateText}</Text>
                     <Text style={styles.durationText}>{durationText}</Text>
@@ -241,9 +276,15 @@ export default function HistoryScreen() {
                   <View style={styles.cardBottom}>
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel={strings.history.openA11y(dateText, outcomeText)}
+                      accessibilityLabel={strings.history.openA11y(
+                        dateText,
+                        outcomeText,
+                      )}
                       onPress={() => handleOpenReport(session)}
-                      style={({ pressed }) => [styles.outcomeArea, pressed && styles.pressed]}
+                      style={({ pressed }) => [
+                        styles.outcomeArea,
+                        pressed && styles.pressed,
+                      ]}
                     >
                       <Text style={styles.outcomeText}>{outcomeText}</Text>
                     </Pressable>
@@ -251,9 +292,14 @@ export default function HistoryScreen() {
                       accessibilityRole="button"
                       accessibilityLabel={strings.history.deleteA11y(dateText)}
                       onPress={() => handleAskDelete(session)}
-                      style={({ pressed }) => [styles.deleteButton, pressed && styles.pressed]}
+                      style={({ pressed }) => [
+                        styles.deleteButton,
+                        pressed && styles.pressed,
+                      ]}
                     >
-                      <Text style={styles.deleteButtonText}>{strings.history.delete}</Text>
+                      <Text style={styles.deleteButtonText}>
+                        {strings.history.delete}
+                      </Text>
                     </Pressable>
                   </View>
                 </View>
@@ -279,7 +325,9 @@ export default function HistoryScreen() {
               ]}
             >
               <Text style={styles.primaryButtonText}>
-                {isStarting ? strings.history.starting : strings.history.startCpr}
+                {isStarting
+                  ? strings.history.starting
+                  : strings.history.startCpr}
               </Text>
             </Pressable>
           ) : null}
@@ -287,9 +335,14 @@ export default function HistoryScreen() {
             accessibilityRole="button"
             accessibilityLabel={strings.history.back}
             onPress={handleBack}
-            style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.secondaryButton,
+              pressed && styles.pressed,
+            ]}
           >
-            <Text style={styles.secondaryButtonText}>{strings.history.back}</Text>
+            <Text style={styles.secondaryButtonText}>
+              {strings.history.back}
+            </Text>
           </Pressable>
         </View>
       </View>
@@ -305,14 +358,18 @@ export default function HistoryScreen() {
           />
           <View style={styles.sheet}>
             <Text style={styles.sheetTitle}>{strings.history.deleteTitle}</Text>
-            <Text style={styles.sheetSubtitle}>{strings.history.deleteBody}</Text>
+            <Text style={styles.sheetSubtitle}>
+              {strings.history.deleteBody}
+            </Text>
             <Text style={styles.sheetSession}>
               {`${formatShortDate(pendingDelete.startedAt)} · ${formatDuration(
-                sessionDurationSeconds(pendingDelete)
+                sessionDurationSeconds(pendingDelete),
               )} · ${getOutcomeLabel(pendingDelete.outcome)}`}
             </Text>
             {deleteFailed ? (
-              <Text style={styles.errorText}>{strings.history.deleteError}</Text>
+              <Text style={styles.errorText}>
+                {strings.history.deleteError}
+              </Text>
             ) : null}
             <Pressable
               accessibilityRole="button"
@@ -329,7 +386,9 @@ export default function HistoryScreen() {
               ]}
             >
               <Text style={styles.primaryButtonText}>
-                {isDeleting ? strings.history.deleting : strings.history.deleteConfirm}
+                {isDeleting
+                  ? strings.history.deleting
+                  : strings.history.deleteConfirm}
               </Text>
             </Pressable>
             <Pressable
@@ -361,7 +420,7 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
-    direction: 'rtl',
+    direction: "rtl",
     paddingHorizontal: layout.screenPadding,
     paddingVertical: 28,
     gap: 14,
@@ -374,14 +433,12 @@ const styles = StyleSheet.create({
     fontFamily: fontNames.bold,
     fontSize: 28,
     lineHeight: 38,
-    textAlign: 'right',
   },
   subtitle: {
     color: colors.muted,
     fontFamily: fontNames.regular,
     fontSize: 16,
     lineHeight: 24,
-    textAlign: 'right',
   },
   list: {
     flex: 1,
@@ -398,16 +455,16 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   cardTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     gap: 12,
     minHeight: 56,
   },
   cardBottom: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     gap: 12,
     minHeight: 56,
   },
@@ -415,35 +472,34 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontFamily: fontNames.regular,
     fontSize: 18,
-    writingDirection: 'ltr',
-    fontVariant: ['tabular-nums'],
+    writingDirection: "ltr",
+    fontVariant: ["tabular-nums"],
   },
   durationText: {
     color: colors.text,
     fontFamily: fontNames.semiBold,
     fontSize: 18,
-    writingDirection: 'ltr',
-    fontVariant: ['tabular-nums'],
+    writingDirection: "ltr",
+    fontVariant: ["tabular-nums"],
   },
   outcomeArea: {
     flex: 1,
     minHeight: 56,
-    justifyContent: 'center',
-    alignItems: 'flex-start',
+    justifyContent: "center",
+    alignItems: "flex-start",
   },
   outcomeText: {
     color: colors.text,
     fontFamily: fontNames.bold,
     fontSize: 18,
-    textAlign: 'right',
   },
   deleteButton: {
     minHeight: 56,
     minWidth: 84,
     borderRadius: radius.button,
     backgroundColor: colors.button,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     paddingHorizontal: 16,
     paddingVertical: 8,
   },
@@ -451,7 +507,7 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontFamily: fontNames.bold,
     fontSize: 18,
-    textAlign: 'center',
+    textAlign: "center",
   },
   emptyCard: {
     backgroundColor: colors.surface,
@@ -463,7 +519,6 @@ const styles = StyleSheet.create({
     fontFamily: fontNames.regular,
     fontSize: 16,
     lineHeight: 24,
-    textAlign: 'right',
   },
   spacer: {
     flex: 1,
@@ -475,8 +530,8 @@ const styles = StyleSheet.create({
     minHeight: 60,
     borderRadius: radius.button,
     backgroundColor: colors.danger,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     paddingHorizontal: 16,
     paddingVertical: 12,
   },
@@ -484,14 +539,14 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontFamily: fontNames.bold,
     fontSize: 18,
-    textAlign: 'center',
+    textAlign: "center",
   },
   secondaryButton: {
     minHeight: 60,
     borderRadius: radius.button,
     backgroundColor: colors.button,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     paddingHorizontal: 16,
     paddingVertical: 12,
   },
@@ -499,7 +554,7 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontFamily: fontNames.bold,
     fontSize: 18,
-    textAlign: 'center',
+    textAlign: "center",
   },
   backButton: {
     minHeight: 60,
@@ -507,8 +562,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
     borderWidth: 1,
     borderColor: colors.button,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     paddingHorizontal: 16,
     paddingVertical: 12,
   },
@@ -516,8 +571,8 @@ const styles = StyleSheet.create({
     minHeight: 60,
     borderRadius: radius.button,
     backgroundColor: colors.bg,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     paddingHorizontal: 16,
     paddingVertical: 12,
   },
@@ -532,28 +587,27 @@ const styles = StyleSheet.create({
     fontFamily: fontNames.regular,
     fontSize: 14,
     lineHeight: 20,
-    textAlign: 'right',
   },
   centerFill: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     padding: layout.screenPadding,
   },
   messageContent: {
     flex: 1,
-    direction: 'rtl',
+    direction: "rtl",
     paddingHorizontal: layout.screenPadding,
     paddingVertical: 28,
     gap: 14,
-    justifyContent: 'center',
+    justifyContent: "center",
   },
   overlay: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(14, 26, 36, 0.82)',
+    backgroundColor: "rgba(14, 26, 36, 0.82)",
     zIndex: 10,
     elevation: 10,
-    justifyContent: 'flex-end',
+    justifyContent: "flex-end",
   },
   sheet: {
     backgroundColor: colors.surface,
@@ -563,26 +617,23 @@ const styles = StyleSheet.create({
     paddingTop: 22,
     paddingBottom: 28,
     gap: 12,
-    direction: 'rtl',
+    direction: "rtl",
   },
   sheetTitle: {
     color: colors.text,
     fontFamily: fontNames.bold,
     fontSize: 28,
     lineHeight: 38,
-    textAlign: 'right',
   },
   sheetSubtitle: {
     color: colors.muted,
     fontFamily: fontNames.regular,
     fontSize: 16,
     lineHeight: 24,
-    textAlign: 'right',
   },
   sheetSession: {
     color: colors.text,
     fontFamily: fontNames.semiBold,
     fontSize: 16,
-    textAlign: 'right',
   },
 });

@@ -1,15 +1,15 @@
-import { useCanGoBack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useCanGoBack, useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-import { loadSessionById, type LoadedSession } from '@/data/sessionRepository';
-import { triggerTapHaptic } from '@/services/feedback';
-import { exportReportToPdf } from '@/services/reportPdf';
-import { useSessionStore } from '@/state/sessionStore';
-import { buildReportViewModel } from '@/ui/reportCopy';
-import { strings } from '@/ui/strings.ar';
-import { colors, fontNames, layout, radius } from '@/ui/theme';
+import { loadSessionById, type LoadedSession } from "@/data/sessionRepository";
+import { triggerTapHaptic } from "@/services/feedback";
+import { exportReportToPdf } from "@/services/reportPdf";
+import { useSessionStore } from "@/state/sessionStore";
+import { buildReportViewModel } from "@/ui/reportCopy";
+import { strings } from "@/ui/strings.ar";
+import { colors, fontNames, layout, radius } from "@/ui/theme";
 
 type LoadResult = {
   sessionId: string;
@@ -29,7 +29,7 @@ export default function ReportScreen() {
   const db = useSessionStore((state) => state.db);
   const initialize = useSessionStore((state) => state.initialize);
   const clearLastEndedSessionId = useSessionStore(
-    (state) => state.clearLastEndedSessionId
+    (state) => state.clearLastEndedSessionId,
   );
 
   const [result, setResult] = useState<LoadResult | null>(null);
@@ -42,7 +42,7 @@ export default function ReportScreen() {
   }, [clearLastEndedSessionId]);
 
   useEffect(() => {
-    if (status !== 'ready' || !db || !sessionId) {
+    if (status !== "ready" || !db || !sessionId) {
       return undefined;
     }
 
@@ -65,17 +65,19 @@ export default function ReportScreen() {
   }, [db, status, sessionId, reloadKey]);
 
   const currentResult = result?.sessionId === sessionId ? result : null;
-  const appLoading = status === 'idle' || status === 'loading';
-  const loadFailed = status === 'error' || Boolean(currentResult?.failed);
+  const appLoading = status === "idle" || status === "loading";
+  const loadFailed = status === "error" || Boolean(currentResult?.failed);
   const loading =
     appLoading || (!loadFailed && Boolean(sessionId) && currentResult === null);
   const loaded = currentResult?.loaded ?? null;
-  const report = loaded ? buildReportViewModel(loaded.session, loaded.state) : null;
+  const report = loaded
+    ? buildReportViewModel(loaded.session, loaded.state)
+    : null;
 
   const handleRetryLoad = () => {
     triggerTapHaptic();
     setResult(null);
-    if (status === 'error') {
+    if (status === "error") {
       void initialize();
     } else {
       setReloadKey((key) => key + 1);
@@ -87,7 +89,7 @@ export default function ReportScreen() {
     if (canGoBack) {
       router.back();
     } else {
-      router.replace('/');
+      router.replace("/");
     }
   };
 
@@ -109,12 +111,12 @@ export default function ReportScreen() {
 
   const handleNewSession = () => {
     triggerTapHaptic();
-    router.dismissTo('/');
+    router.dismissTo("/");
   };
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+      <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
         <View style={styles.centerFill}>
           <Text style={styles.subtitle}>{strings.report.loading}</Text>
         </View>
@@ -124,22 +126,30 @@ export default function ReportScreen() {
 
   if (loadFailed) {
     return (
-      <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+      <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
         <View style={styles.messageContent}>
           <Text style={styles.title}>{strings.report.loadError}</Text>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={strings.report.retry}
             onPress={handleRetryLoad}
-            style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.secondaryButton,
+              pressed && styles.pressed,
+            ]}
           >
-            <Text style={styles.secondaryButtonText}>{strings.report.retry}</Text>
+            <Text style={styles.secondaryButtonText}>
+              {strings.report.retry}
+            </Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={strings.report.back}
             onPress={handleBack}
-            style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.backButton,
+              pressed && styles.pressed,
+            ]}
           >
             <Text style={styles.backButtonText}>{strings.report.back}</Text>
           </Pressable>
@@ -150,7 +160,7 @@ export default function ReportScreen() {
 
   if (!report) {
     return (
-      <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+      <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
         <View style={styles.messageContent}>
           <Text style={styles.title}>{strings.report.notFoundTitle}</Text>
           <Text style={styles.subtitle}>{strings.report.notFoundHint}</Text>
@@ -158,9 +168,14 @@ export default function ReportScreen() {
             accessibilityRole="button"
             accessibilityLabel={strings.report.back}
             onPress={handleBack}
-            style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.secondaryButton,
+              pressed && styles.pressed,
+            ]}
           >
-            <Text style={styles.secondaryButtonText}>{strings.report.back}</Text>
+            <Text style={styles.secondaryButtonText}>
+              {strings.report.back}
+            </Text>
           </Pressable>
         </View>
       </SafeAreaView>
@@ -168,7 +183,7 @@ export default function ReportScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
       <View style={styles.content}>
         <View style={styles.headerRow}>
           <View style={styles.header}>
@@ -180,27 +195,40 @@ export default function ReportScreen() {
               accessibilityRole="button"
               accessibilityLabel={strings.report.back}
               onPress={handleBack}
-              style={({ pressed }) => [styles.headerBackButton, pressed && styles.pressed]}
+              style={({ pressed }) => [
+                styles.headerBackButton,
+                pressed && styles.pressed,
+              ]}
             >
               <Text style={styles.headerBackText}>{strings.report.back}</Text>
             </Pressable>
           ) : null}
         </View>
 
-        <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.scrollContent}
+        >
           <View style={styles.card}>
             <SummaryRow
               label={strings.report.duration}
               value={report.durationText}
               ltr
             />
-            <SummaryRow label={strings.report.outcome} value={report.outcomeText} />
+            <SummaryRow
+              label={strings.report.outcome}
+              value={report.outcomeText}
+            />
           </View>
 
-          <Text style={styles.sectionTitle}>{strings.report.timelineTitle}</Text>
+          <Text style={styles.sectionTitle}>
+            {strings.report.timelineTitle}
+          </Text>
           <View style={styles.card}>
             {report.timeline.length === 0 ? (
-              <Text style={styles.emptyText}>{strings.report.timelineEmpty}</Text>
+              <Text style={styles.emptyText}>
+                {strings.report.timelineEmpty}
+              </Text>
             ) : (
               report.timeline.map((item) => (
                 <View key={item.id} style={styles.timelineRow}>
@@ -214,20 +242,32 @@ export default function ReportScreen() {
           <Text style={styles.sectionTitle}>{strings.report.countsTitle}</Text>
           <View style={styles.card}>
             {report.counts.map((row) => (
-              <SummaryRow key={row.label} label={row.label} value={row.value} ltr />
+              <SummaryRow
+                key={row.label}
+                label={row.label}
+                value={row.value}
+                ltr
+              />
             ))}
           </View>
 
           {report.clockBackwards ? (
             <View style={styles.clockWarning} accessibilityRole="alert">
-              <Text style={styles.clockWarningText}>{strings.report.clockBackwards}</Text>
+              <Text style={styles.clockWarningText}>
+                {strings.report.clockBackwards}
+              </Text>
             </View>
           ) : null}
 
           <Text style={styles.sectionTitle}>{strings.report.infoTitle}</Text>
           <View style={styles.card}>
             {report.meta.map((row) => (
-              <SummaryRow key={row.label} label={row.label} value={row.value} ltr />
+              <SummaryRow
+                key={row.label}
+                label={row.label}
+                value={row.value}
+                ltr
+              />
             ))}
           </View>
         </ScrollView>
@@ -252,16 +292,23 @@ export default function ReportScreen() {
             ]}
           >
             <Text style={styles.exportButtonText}>
-              {exporting ? strings.report.exportingPdf : strings.report.exportPdf}
+              {exporting
+                ? strings.report.exportingPdf
+                : strings.report.exportPdf}
             </Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={strings.report.newSession}
             onPress={handleNewSession}
-            style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.secondaryButton,
+              pressed && styles.pressed,
+            ]}
           >
-            <Text style={styles.secondaryButtonText}>{strings.report.newSession}</Text>
+            <Text style={styles.secondaryButtonText}>
+              {strings.report.newSession}
+            </Text>
           </Pressable>
         </View>
       </View>
@@ -293,15 +340,15 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
-    direction: 'rtl',
+    direction: "rtl",
     paddingHorizontal: layout.screenPadding,
     paddingVertical: 28,
     gap: 14,
   },
   headerRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
     gap: 12,
   },
   header: {
@@ -313,22 +360,20 @@ const styles = StyleSheet.create({
     fontFamily: fontNames.bold,
     fontSize: 28,
     lineHeight: 38,
-    textAlign: 'right',
   },
   subtitle: {
     color: colors.muted,
     fontFamily: fontNames.regular,
     fontSize: 16,
     lineHeight: 24,
-    textAlign: 'right',
   },
   headerBackButton: {
     minHeight: 56,
     minWidth: 76,
     borderRadius: radius.button,
     backgroundColor: colors.button,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
@@ -336,7 +381,7 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontFamily: fontNames.bold,
     fontSize: 16,
-    textAlign: 'center',
+    textAlign: "center",
   },
   scroll: {
     flex: 1,
@@ -355,13 +400,13 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontFamily: fontNames.bold,
     fontSize: 16,
-    textAlign: 'right',
+
     marginTop: 4,
   },
   summaryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     gap: 12,
   },
   summaryLabel: {
@@ -369,22 +414,21 @@ const styles = StyleSheet.create({
     fontFamily: fontNames.regular,
     fontSize: 16,
     flexShrink: 1,
-    textAlign: 'right',
   },
   summaryValue: {
     color: colors.text,
     fontFamily: fontNames.bold,
     fontSize: 16,
-    textAlign: 'left',
+    textAlign: "left",
   },
   ltrValue: {
-    writingDirection: 'ltr',
-    fontVariant: ['tabular-nums'],
+    writingDirection: "ltr",
+    fontVariant: ["tabular-nums"],
   },
   timelineRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     gap: 12,
   },
   timelineLabel: {
@@ -393,20 +437,18 @@ const styles = StyleSheet.create({
     fontSize: 16,
     lineHeight: 24,
     flexShrink: 1,
-    textAlign: 'right',
   },
   timelineTime: {
     color: colors.text,
     fontFamily: fontNames.regular,
     fontSize: 16,
-    writingDirection: 'ltr',
-    fontVariant: ['tabular-nums'],
+    writingDirection: "ltr",
+    fontVariant: ["tabular-nums"],
   },
   emptyText: {
     color: colors.muted,
     fontFamily: fontNames.regular,
     fontSize: 16,
-    textAlign: 'right',
   },
   clockWarning: {
     backgroundColor: colors.due,
@@ -419,14 +461,12 @@ const styles = StyleSheet.create({
     fontFamily: fontNames.bold,
     fontSize: 14,
     lineHeight: 20,
-    textAlign: 'right',
   },
   errorText: {
     color: colors.due,
     fontFamily: fontNames.regular,
     fontSize: 14,
     lineHeight: 20,
-    textAlign: 'right',
   },
   footer: {
     gap: 10,
@@ -435,8 +475,8 @@ const styles = StyleSheet.create({
     minHeight: 64,
     borderRadius: radius.button,
     backgroundColor: colors.text,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     paddingHorizontal: 16,
     paddingVertical: 12,
   },
@@ -444,14 +484,14 @@ const styles = StyleSheet.create({
     color: colors.bg,
     fontFamily: fontNames.bold,
     fontSize: 18,
-    textAlign: 'center',
+    textAlign: "center",
   },
   secondaryButton: {
     minHeight: 64,
     borderRadius: radius.button,
     backgroundColor: colors.button,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     paddingHorizontal: 16,
     paddingVertical: 12,
   },
@@ -459,7 +499,7 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontFamily: fontNames.bold,
     fontSize: 18,
-    textAlign: 'center',
+    textAlign: "center",
   },
   backButton: {
     minHeight: 56,
@@ -467,8 +507,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
     borderWidth: 1,
     borderColor: colors.button,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     paddingHorizontal: 16,
     paddingVertical: 10,
   },
@@ -476,7 +516,7 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontFamily: fontNames.bold,
     fontSize: 18,
-    textAlign: 'center',
+    textAlign: "center",
   },
   pressed: {
     opacity: 0.8,
@@ -486,16 +526,16 @@ const styles = StyleSheet.create({
   },
   centerFill: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     padding: layout.screenPadding,
   },
   messageContent: {
     flex: 1,
-    direction: 'rtl',
+    direction: "rtl",
     paddingHorizontal: layout.screenPadding,
     paddingVertical: 28,
     gap: 14,
-    justifyContent: 'center',
+    justifyContent: "center",
   },
 });

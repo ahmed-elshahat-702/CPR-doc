@@ -1,15 +1,22 @@
-import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from "expo-router";
+import { useEffect, useState } from "react";
+import {
+    BackHandler,
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    Text,
+    View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-import { protocol } from '@/clinical/protocol';
-import type { CompressionMode } from '@/domain/selectors';
-import { triggerTapHaptic } from '@/services/feedback';
-import { useSettingsStore } from '@/state/settingsStore';
-import { getCompressionModeLabel } from '@/ui/liveCopy';
-import { strings } from '@/ui/strings.ar';
-import { colors, fontNames, layout, radius } from '@/ui/theme';
+import { protocol } from "@/clinical/protocol";
+import type { CompressionMode } from "@/domain/selectors";
+import { triggerTapHaptic } from "@/services/feedback";
+import { useSettingsStore } from "@/state/settingsStore";
+import { getCompressionModeLabel } from "@/ui/liveCopy";
+import { strings } from "@/ui/strings.ar";
+import { colors, fontNames, layout, radius } from "@/ui/theme";
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -22,10 +29,14 @@ export default function SettingsScreen() {
   const isSaving = useSettingsStore((state) => state.isSaving);
   const error = useSettingsStore((state) => state.error);
   const setMetronomeRate = useSettingsStore((state) => state.setMetronomeRate);
-  const setMetronomeSound = useSettingsStore((state) => state.setMetronomeSound);
+  const setMetronomeSound = useSettingsStore(
+    (state) => state.setMetronomeSound,
+  );
   const setAlertSound = useSettingsStore((state) => state.setAlertSound);
   const setVibration = useSettingsStore((state) => state.setVibration);
-  const setCompressionMode = useSettingsStore((state) => state.setCompressionMode);
+  const setCompressionMode = useSettingsStore(
+    (state) => state.setCompressionMode,
+  );
   const clearError = useSettingsStore((state) => state.clearError);
 
   const [modeSheetOpen, setModeSheetOpen] = useState(false);
@@ -40,13 +51,16 @@ export default function SettingsScreen() {
       return undefined;
     }
 
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (!isSaving) {
-        clearError();
-        setModeSheetOpen(false);
-      }
-      return true;
-    });
+    const subscription = BackHandler.addEventListener(
+      "hardwareBackPress",
+      () => {
+        if (!isSaving) {
+          clearError();
+          setModeSheetOpen(false);
+        }
+        return true;
+      },
+    );
 
     return () => {
       subscription.remove();
@@ -58,20 +72,23 @@ export default function SettingsScreen() {
     if (router.canGoBack()) {
       router.back();
     } else {
-      router.replace('/');
+      router.replace("/");
     }
   };
 
   if (!isLoaded) {
     return (
-      <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+      <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
         <View style={styles.centerFill}>
           <Text style={styles.loadingText}>{strings.settings.loading}</Text>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={strings.settings.back}
             onPress={handleBack}
-            style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.backButton,
+              pressed && styles.pressed,
+            ]}
           >
             <Text style={styles.backButtonText}>{strings.settings.back}</Text>
           </Pressable>
@@ -127,14 +144,19 @@ export default function SettingsScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
       <View style={styles.content}>
         <Text style={styles.title}>{strings.settings.title}</Text>
 
-        <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.scrollContent}
+        >
           <View style={styles.card}>
             <View style={styles.rateRow}>
-              <Text style={styles.rowLabel}>{strings.settings.metronomeRate}</Text>
+              <Text style={styles.rowLabel}>
+                {strings.settings.metronomeRate}
+              </Text>
               <View style={styles.rateControls}>
                 <Pressable
                   accessibilityRole="button"
@@ -152,7 +174,9 @@ export default function SettingsScreen() {
                 </Pressable>
                 <Text
                   accessible
-                  accessibilityLabel={strings.settings.rateValueA11y(metronomeRate)}
+                  accessibilityLabel={strings.settings.rateValueA11y(
+                    metronomeRate,
+                  )}
                   style={styles.rateValue}
                 >
                   {metronomeRate}
@@ -236,7 +260,7 @@ export default function SettingsScreen() {
             accessibilityLabel={strings.settings.privacyLink}
             onPress={() => {
               triggerTapHaptic();
-              router.push('/privacy');
+              router.push("/privacy");
             }}
             style={({ pressed }) => [
               styles.card,
@@ -262,7 +286,10 @@ export default function SettingsScreen() {
           accessibilityRole="button"
           accessibilityLabel={strings.settings.back}
           onPress={handleBack}
-          style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
+          style={({ pressed }) => [
+            styles.backButton,
+            pressed && styles.pressed,
+          ]}
         >
           <Text style={styles.backButtonText}>{strings.settings.back}</Text>
         </Pressable>
@@ -286,18 +313,18 @@ export default function SettingsScreen() {
             </Text>
             <ModeOptionButton
               label={strings.settings.compression30_2}
-              selected={compressionMode === 'RATIO_30_2'}
+              selected={compressionMode === "RATIO_30_2"}
               disabled={isSaving}
               onPress={() => {
-                void chooseMode('RATIO_30_2');
+                void chooseMode("RATIO_30_2");
               }}
             />
             <ModeOptionButton
               label={strings.settings.compressionContinuous}
-              selected={compressionMode === 'CONTINUOUS'}
+              selected={compressionMode === "CONTINUOUS"}
               disabled={isSaving}
               onPress={() => {
-                void chooseMode('CONTINUOUS');
+                void chooseMode("CONTINUOUS");
               }}
             />
             <Text style={styles.sheetHint}>
@@ -400,7 +427,7 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
-    direction: 'rtl',
+    direction: "rtl",
     paddingHorizontal: layout.screenPadding,
     paddingVertical: 28,
     gap: 14,
@@ -410,7 +437,6 @@ const styles = StyleSheet.create({
     fontFamily: fontNames.bold,
     fontSize: 28,
     lineHeight: 38,
-    textAlign: 'right',
   },
   scroll: {
     flex: 1,
@@ -426,15 +452,15 @@ const styles = StyleSheet.create({
     minHeight: 60,
   },
   tappableRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     gap: 12,
   },
   rateRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     gap: 12,
   },
   rowLabel: {
@@ -442,14 +468,13 @@ const styles = StyleSheet.create({
     fontFamily: fontNames.regular,
     fontSize: 16,
     flexShrink: 1,
-    textAlign: 'right',
   },
   rowValueLtr: {
     color: colors.text,
     fontFamily: fontNames.bold,
     fontSize: 18,
-    writingDirection: 'ltr',
-    fontVariant: ['tabular-nums'],
+    writingDirection: "ltr",
+    fontVariant: ["tabular-nums"],
   },
   rowChevron: {
     color: colors.muted,
@@ -458,8 +483,8 @@ const styles = StyleSheet.create({
     lineHeight: 28,
   },
   rateControls: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 10,
   },
   stepButton: {
@@ -467,8 +492,8 @@ const styles = StyleSheet.create({
     minHeight: 56,
     borderRadius: radius.button,
     backgroundColor: colors.button,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     paddingHorizontal: 12,
   },
   stepButtonText: {
@@ -476,16 +501,16 @@ const styles = StyleSheet.create({
     fontFamily: fontNames.bold,
     fontSize: 24,
     lineHeight: 30,
-    textAlign: 'center',
+    textAlign: "center",
   },
   rateValue: {
     minWidth: 44,
     color: colors.text,
     fontFamily: fontNames.bold,
     fontSize: 20,
-    textAlign: 'center',
-    writingDirection: 'ltr',
-    fontVariant: ['tabular-nums'],
+    textAlign: "center",
+    writingDirection: "ltr",
+    fontVariant: ["tabular-nums"],
   },
   checkbox: {
     width: 24,
@@ -493,8 +518,8 @@ const styles = StyleSheet.create({
     borderRadius: 5,
     borderWidth: 2,
     borderColor: colors.muted,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   checkboxChecked: {
     backgroundColor: colors.success,
@@ -510,8 +535,8 @@ const styles = StyleSheet.create({
     minHeight: 60,
     borderRadius: radius.button,
     backgroundColor: colors.button,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     paddingHorizontal: 16,
     paddingVertical: 12,
   },
@@ -519,14 +544,14 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontFamily: fontNames.bold,
     fontSize: 18,
-    textAlign: 'center',
+    textAlign: "center",
   },
   cancelButton: {
     minHeight: 60,
     borderRadius: radius.button,
     backgroundColor: colors.bg,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     paddingHorizontal: 16,
     paddingVertical: 12,
   },
@@ -534,14 +559,13 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontFamily: fontNames.bold,
     fontSize: 18,
-    textAlign: 'center',
+    textAlign: "center",
   },
   errorText: {
     color: colors.due,
     fontFamily: fontNames.regular,
     fontSize: 14,
     lineHeight: 20,
-    textAlign: 'right',
   },
   pressed: {
     opacity: 0.8,
@@ -551,8 +575,8 @@ const styles = StyleSheet.create({
   },
   centerFill: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     padding: layout.screenPadding,
     gap: 14,
   },
@@ -560,14 +584,14 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontFamily: fontNames.regular,
     fontSize: 16,
-    textAlign: 'center',
+    textAlign: "center",
   },
   overlay: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(14, 26, 36, 0.82)',
+    backgroundColor: "rgba(14, 26, 36, 0.82)",
     zIndex: 10,
     elevation: 10,
-    justifyContent: 'flex-end',
+    justifyContent: "flex-end",
   },
   sheet: {
     backgroundColor: colors.surface,
@@ -577,35 +601,32 @@ const styles = StyleSheet.create({
     paddingTop: 22,
     paddingBottom: 28,
     gap: 12,
-    direction: 'rtl',
+    direction: "rtl",
   },
   sheetTitle: {
     color: colors.text,
     fontFamily: fontNames.bold,
     fontSize: 28,
     lineHeight: 38,
-    textAlign: 'right',
   },
   sheetSubtitle: {
     color: colors.muted,
     fontFamily: fontNames.regular,
     fontSize: 16,
     lineHeight: 24,
-    textAlign: 'right',
   },
   sheetHint: {
     color: colors.muted,
     fontFamily: fontNames.regular,
     fontSize: 14,
     lineHeight: 20,
-    textAlign: 'right',
   },
   optionButton: {
     minHeight: 60,
     borderRadius: radius.button,
     backgroundColor: colors.button,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     paddingHorizontal: 16,
     paddingVertical: 12,
   },
@@ -616,7 +637,7 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontFamily: fontNames.bold,
     fontSize: 18,
-    textAlign: 'center',
-    writingDirection: 'ltr',
+    textAlign: "center",
+    writingDirection: "ltr",
   },
 });

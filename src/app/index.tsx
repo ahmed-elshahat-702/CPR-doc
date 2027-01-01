@@ -1,28 +1,36 @@
-import { Redirect, useRouter } from 'expo-router';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Redirect, useRouter } from "expo-router";
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-import { protocol } from '@/clinical/protocol';
-import type { LoadedSession } from '@/data/sessionRepository';
-import { triggerTapHaptic } from '@/services/feedback';
-import { useSessionStore } from '@/state/sessionStore';
-import { useSettingsStore } from '@/state/settingsStore';
-import { getEventLabel } from '@/ui/eventLabels';
-import { formatClockTime, formatDuration } from '@/ui/format';
-import { strings } from '@/ui/strings.ar';
-import { colors, fontNames, layout, radius } from '@/ui/theme';
+import { protocol } from "@/clinical/protocol";
+import type { LoadedSession } from "@/data/sessionRepository";
+import { triggerTapHaptic } from "@/services/feedback";
+import { useSessionStore } from "@/state/sessionStore";
+import { useSettingsStore } from "@/state/settingsStore";
+import { getEventLabel } from "@/ui/eventLabels";
+import { formatClockTime, formatDuration } from "@/ui/format";
+import { strings } from "@/ui/strings.ar";
+import { colors, fontNames, layout, radius } from "@/ui/theme";
 
 export default function IndexScreen() {
   const status = useSessionStore((state) => state.status);
   const activeSession = useSessionStore((state) => state.activeSession);
   const initialize = useSessionStore((state) => state.initialize);
-  const disclaimerAccepted = useSettingsStore((state) => state.disclaimerAccepted);
+  const disclaimerAccepted = useSettingsStore(
+    (state) => state.disclaimerAccepted,
+  );
 
-  if (status === 'idle' || status === 'loading') {
+  if (status === "idle" || status === "loading") {
     return <LoadingView />;
   }
 
-  if (status === 'error') {
+  if (status === "error") {
     return <LoadErrorView onRetry={initialize} />;
   }
 
@@ -52,12 +60,12 @@ function StartView() {
     triggerTapHaptic();
     const started = await startNewSession();
     if (started) {
-      router.replace('/live');
+      router.replace("/live");
     }
   };
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
       <View style={styles.content}>
         <View style={styles.header}>
           <Text style={styles.title}>{strings.start.title}</Text>
@@ -89,19 +97,33 @@ function StartView() {
               ]}
             >
               <Text
-                style={[styles.startButtonText, diameter < 230 && styles.startButtonTextSmall]}
+                style={[
+                  styles.startButtonText,
+                  diameter < 230 && styles.startButtonTextSmall,
+                ]}
               >
-                {isStarting ? strings.start.starting : strings.start.startButton}
+                {isStarting
+                  ? strings.start.starting
+                  : strings.start.startButton}
               </Text>
             </Pressable>
           </View>
         </View>
 
-        {startError ? <Text style={styles.errorText}>{strings.start.startError}</Text> : null}
+        {startError ? (
+          <Text style={styles.errorText}>{strings.start.startError}</Text>
+        ) : null}
 
         <View style={styles.infoCard}>
-          <InfoRow label={strings.start.patientLabel} value={strings.start.patientValue} />
-          <InfoRow label={strings.start.protocolLabel} value={protocol.version} ltr />
+          <InfoRow
+            label={strings.start.patientLabel}
+            value={strings.start.patientValue}
+          />
+          <InfoRow
+            label={strings.start.protocolLabel}
+            value={protocol.version}
+            ltr
+          />
           <InfoRow
             label={strings.start.metronomeLabel}
             value={`${metronomeRate} / min`}
@@ -115,22 +137,32 @@ function StartView() {
             accessibilityLabel={strings.start.historyLink}
             onPress={() => {
               triggerTapHaptic();
-              router.push('/history');
+              router.push("/history");
             }}
-            style={({ pressed }) => [styles.linkButton, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.linkButton,
+              pressed && styles.pressed,
+            ]}
           >
-            <Text style={styles.linkButtonText}>{strings.start.historyLink}</Text>
+            <Text style={styles.linkButtonText}>
+              {strings.start.historyLink}
+            </Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={strings.start.settingsLink}
             onPress={() => {
               triggerTapHaptic();
-              router.push('/settings');
+              router.push("/settings");
             }}
-            style={({ pressed }) => [styles.linkButton, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.linkButton,
+              pressed && styles.pressed,
+            ]}
           >
-            <Text style={styles.linkButtonText}>{strings.start.settingsLink}</Text>
+            <Text style={styles.linkButtonText}>
+              {strings.start.settingsLink}
+            </Text>
           </Pressable>
         </View>
       </View>
@@ -148,7 +180,7 @@ function ResumeView({ session }: { session: LoadedSession }) {
     : strings.resume.lastEvent;
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
       <View style={styles.resumeContent}>
         <View style={styles.header}>
           <Text style={styles.title}>{strings.resume.title}</Text>
@@ -163,7 +195,9 @@ function ResumeView({ session }: { session: LoadedSession }) {
           />
           <InfoRow
             label={lastEventLabel}
-            value={formatDuration((lastEventAt - session.session.startedAt) / 1000)}
+            value={formatDuration(
+              (lastEventAt - session.session.startedAt) / 1000,
+            )}
             ltr
           />
         </View>
@@ -174,11 +208,16 @@ function ResumeView({ session }: { session: LoadedSession }) {
             accessibilityLabel={strings.resume.continueButton}
             onPress={() => {
               triggerTapHaptic();
-              router.replace('/live');
+              router.replace("/live");
             }}
-            style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.primaryButton,
+              pressed && styles.pressed,
+            ]}
           >
-            <Text style={styles.primaryButtonText}>{strings.resume.continueButton}</Text>
+            <Text style={styles.primaryButtonText}>
+              {strings.resume.continueButton}
+            </Text>
           </Pressable>
         </View>
       </View>
@@ -188,7 +227,7 @@ function ResumeView({ session }: { session: LoadedSession }) {
 
 function LoadingView() {
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
       <View style={styles.centerFill}>
         <Text style={styles.hint}>{strings.start.loading}</Text>
       </View>
@@ -198,7 +237,7 @@ function LoadingView() {
 
 function LoadErrorView({ onRetry }: { onRetry: () => void }) {
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
       <View style={styles.errorContent}>
         <Text style={styles.title}>{strings.start.loadErrorTitle}</Text>
         <Text style={styles.hint}>{strings.start.loadErrorHint}</Text>
@@ -209,7 +248,10 @@ function LoadErrorView({ onRetry }: { onRetry: () => void }) {
             triggerTapHaptic();
             onRetry();
           }}
-          style={({ pressed }) => [styles.retryButton, pressed && styles.pressed]}
+          style={({ pressed }) => [
+            styles.retryButton,
+            pressed && styles.pressed,
+          ]}
         >
           <Text style={styles.primaryButtonText}>{strings.start.retry}</Text>
         </Pressable>
@@ -242,14 +284,14 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
-    direction: 'rtl',
+    direction: "rtl",
     paddingHorizontal: layout.screenPadding,
     paddingVertical: 28,
     gap: 14,
   },
   resumeContent: {
     flex: 1,
-    direction: 'rtl',
+    direction: "rtl",
     paddingHorizontal: layout.screenPadding,
     paddingVertical: 28,
     gap: 14,
@@ -261,42 +303,40 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontFamily: fontNames.bold,
     fontSize: 30,
-    textAlign: 'right',
   },
   hint: {
     color: colors.muted,
     fontFamily: fontNames.regular,
     fontSize: 16,
     lineHeight: 24,
-    textAlign: 'right',
   },
   center: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   centerFill: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     padding: layout.screenPadding,
   },
   startRing: {
-    backgroundColor: 'rgba(198, 47, 59, 0.35)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: "rgba(198, 47, 59, 0.35)",
+    alignItems: "center",
+    justifyContent: "center",
   },
   startButton: {
     backgroundColor: colors.danger,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     padding: 16,
   },
   startButtonText: {
     color: colors.text,
     fontFamily: fontNames.bold,
     fontSize: 40,
-    textAlign: 'center',
+    textAlign: "center",
   },
   startButtonTextSmall: {
     fontSize: 32,
@@ -311,7 +351,6 @@ const styles = StyleSheet.create({
     color: colors.due,
     fontFamily: fontNames.regular,
     fontSize: 14,
-    textAlign: 'right',
   },
   infoCard: {
     backgroundColor: colors.surface,
@@ -320,9 +359,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   infoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     gap: 12,
   },
   infoLabel: {
@@ -330,7 +369,6 @@ const styles = StyleSheet.create({
     fontFamily: fontNames.regular,
     fontSize: 16,
     flexShrink: 1,
-    textAlign: 'right',
   },
   infoValue: {
     color: colors.text,
@@ -338,11 +376,11 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   ltrValue: {
-    writingDirection: 'ltr',
-    fontVariant: ['tabular-nums'],
+    writingDirection: "ltr",
+    fontVariant: ["tabular-nums"],
   },
   linkRow: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: 10,
   },
   linkButton: {
@@ -350,8 +388,8 @@ const styles = StyleSheet.create({
     minHeight: 60,
     borderRadius: radius.button,
     backgroundColor: colors.button,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
@@ -359,18 +397,18 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontFamily: fontNames.bold,
     fontSize: 18,
-    textAlign: 'center',
+    textAlign: "center",
   },
   resumeFooter: {
-    marginTop: 'auto',
+    marginTop: "auto",
     gap: 10,
   },
   primaryButton: {
     minHeight: 60,
     borderRadius: radius.button,
     backgroundColor: colors.success,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     paddingHorizontal: 16,
     paddingVertical: 12,
   },
@@ -378,22 +416,22 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontFamily: fontNames.bold,
     fontSize: 18,
-    textAlign: 'center',
+    textAlign: "center",
   },
   errorContent: {
     flex: 1,
-    direction: 'rtl',
+    direction: "rtl",
     paddingHorizontal: layout.screenPadding,
     paddingVertical: 28,
     gap: 14,
-    justifyContent: 'center',
+    justifyContent: "center",
   },
   retryButton: {
     minHeight: layout.minTouch,
     borderRadius: radius.button,
     backgroundColor: colors.button,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     paddingHorizontal: 16,
     paddingVertical: 12,
     marginTop: 4,

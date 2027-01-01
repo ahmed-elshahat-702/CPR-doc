@@ -1,29 +1,36 @@
-import { useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-
-import { protocol } from '../clinical/protocol';
-import { triggerTapHaptic } from '../services/feedback';
-import type {
-  AirwayType,
-  AntiarrhythmicDrug,
-  DoseNumber,
-  Outcome,
-  ReversibleCauseId,
-  Rhythm,
-} from '../domain/events';
+import { useState, type ReactNode } from "react";
 import {
-  buildAntiarrhythmicOptions,
-  parseCustomEnergy,
-  parseEtco2,
-  quickShockEnergies,
-} from './liveCopy';
-import { strings } from './strings.ar';
-import { colors, fontNames, radius } from './theme';
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TextInput,
+    View,
+} from "react-native";
+
+import { protocol } from "../clinical/protocol";
+import type {
+    AirwayType,
+    AntiarrhythmicDrug,
+    DoseNumber,
+    Outcome,
+    ReversibleCauseId,
+    Rhythm,
+} from "../domain/events";
+import { triggerTapHaptic } from "../services/feedback";
+import {
+    buildAntiarrhythmicOptions,
+    parseCustomEnergy,
+    parseEtco2,
+    quickShockEnergies,
+} from "./liveCopy";
+import { strings } from "./strings.ar";
+import { colors, fontNames, radius } from "./theme";
 
 type SheetButtonProps = {
   label: string;
   onPress: () => void;
-  variant?: 'default' | 'danger' | 'success' | 'cancel';
+  variant?: "default" | "danger" | "success" | "cancel";
   disabled?: boolean;
   selected?: boolean;
   ltr?: boolean;
@@ -32,7 +39,7 @@ type SheetButtonProps = {
 function SheetButton({
   label,
   onPress,
-  variant = 'default',
+  variant = "default",
   disabled = false,
   selected = false,
   ltr = false,
@@ -49,9 +56,9 @@ function SheetButton({
       }}
       style={({ pressed }) => [
         styles.button,
-        variant === 'danger' && styles.dangerButton,
-        variant === 'success' && styles.successButton,
-        variant === 'cancel' && styles.cancelButton,
+        variant === "danger" && styles.dangerButton,
+        variant === "success" && styles.successButton,
+        variant === "cancel" && styles.cancelButton,
         selected && styles.selectedButton,
         pressed && !disabled && styles.pressed,
         disabled && styles.disabled,
@@ -155,15 +162,19 @@ export function RhythmSheet({
         label={strings.rhythmSheet.vfPvt}
         variant="danger"
         disabled={disabled}
-        onPress={() => onRhythm('VF_PVT')}
+        onPress={() => onRhythm("VF_PVT")}
       />
       <SheetButton
         label={strings.rhythmSheet.asystolePea}
         disabled={disabled}
-        onPress={() => onRhythm('ASYSTOLE_PEA')}
+        onPress={() => onRhythm("ASYSTOLE_PEA")}
       />
       <SheetButton
-        label={alreadyRosc ? strings.rhythmSheet.roscLogged : strings.rhythmSheet.rosc}
+        label={
+          alreadyRosc
+            ? strings.rhythmSheet.roscLogged
+            : strings.rhythmSheet.rosc
+        }
         variant="success"
         disabled={disabled || alreadyRosc}
         onPress={onRosc}
@@ -198,7 +209,7 @@ export function ShockSheet({
   onCancel,
 }: ShockSheetProps) {
   const [customOpen, setCustomOpen] = useState(false);
-  const [customText, setCustomText] = useState('');
+  const [customText, setCustomText] = useState("");
   const customEnergy = parseCustomEnergy(customText);
 
   return (
@@ -209,7 +220,9 @@ export function ShockSheet({
       disabled={disabled}
       onCancel={onCancel}
     >
-      <Text style={styles.sheetTitle}>{strings.shockSheet.title(shockNumber)}</Text>
+      <Text style={styles.sheetTitle}>
+        {strings.shockSheet.title(shockNumber)}
+      </Text>
       <Text style={styles.sheetSubtitle}>{strings.shockSheet.subtitle}</Text>
       <View style={styles.energyGrid}>
         {quickShockEnergies.map((energy) => (
@@ -236,7 +249,7 @@ export function ShockSheet({
           <TextInput
             accessibilityLabel={strings.shockSheet.customPlaceholder}
             value={customText}
-            onChangeText={(text) => setCustomText(text.replace(/[^0-9]/g, ''))}
+            onChangeText={(text) => setCustomText(text.replace(/[^0-9]/g, ""))}
             keyboardType="number-pad"
             placeholder={strings.shockSheet.customPlaceholder}
             placeholderTextColor={colors.muted}
@@ -301,18 +314,18 @@ export function EndSheet({
         label={strings.endSheet.rosc}
         variant="success"
         disabled={disabled}
-        onPress={() => onEnd('ROSC')}
+        onPress={() => onEnd("ROSC")}
       />
       <SheetButton
         label={strings.endSheet.stopped}
         variant="danger"
         disabled={disabled}
-        onPress={() => onEnd('STOPPED')}
+        onPress={() => onEnd("STOPPED")}
       />
       <SheetButton
         label={strings.endSheet.transferred}
         disabled={disabled}
-        onPress={() => onEnd('TRANSFERRED')}
+        onPress={() => onEnd("TRANSFERRED")}
       />
       <SheetButton
         label={strings.endSheet.cancel}
@@ -355,7 +368,9 @@ export function AntiarrhythmicSheet({
     >
       <Text style={styles.sheetTitle}>{strings.antiarrhythmicSheet.title}</Text>
       {considerAntiarrhythmic ? (
-        <Text style={styles.reminderText}>{strings.antiarrhythmicSheet.reminder}</Text>
+        <Text style={styles.reminderText}>
+          {strings.antiarrhythmicSheet.reminder}
+        </Text>
       ) : null}
       {options.map((option) => (
         <SheetButton
@@ -393,10 +408,10 @@ export function AirwaySheet({
   onCancel,
 }: AirwaySheetProps) {
   const [selectedAirway, setSelectedAirway] = useState<AirwayType | null>(null);
-  const [etco2Text, setEtco2Text] = useState('');
+  const [etco2Text, setEtco2Text] = useState("");
   const trimmedEtco2 = etco2Text.trim();
-  const etco2Value = trimmedEtco2 === '' ? undefined : parseEtco2(trimmedEtco2);
-  const etco2Invalid = trimmedEtco2 !== '' && etco2Value === null;
+  const etco2Value = trimmedEtco2 === "" ? undefined : parseEtco2(trimmedEtco2);
+  const etco2Invalid = trimmedEtco2 !== "" && etco2Value === null;
   const canSave = selectedAirway !== null && !etco2Invalid && !disabled;
 
   const airwayButton = (airway: AirwayType, label: string) => {
@@ -423,17 +438,19 @@ export function AirwaySheet({
     >
       <Text style={styles.sheetTitle}>{strings.airwaySheet.title}</Text>
       <Text style={styles.sheetSubtitle}>
-        {strings.airwaySheet.subtitle(protocol.ventilation.advancedAirway.breathEverySeconds)}
+        {strings.airwaySheet.subtitle(
+          protocol.ventilation.advancedAirway.breathEverySeconds,
+        )}
       </Text>
       <View style={styles.airwayRow}>
-        {airwayButton('ETT', strings.airwaySheet.ett)}
-        {airwayButton('SUPRAGLOTTIC', strings.airwaySheet.supraglottic)}
+        {airwayButton("ETT", strings.airwaySheet.ett)}
+        {airwayButton("SUPRAGLOTTIC", strings.airwaySheet.supraglottic)}
       </View>
       <Text style={styles.inputLabel}>{strings.airwaySheet.etco2Label}</Text>
       <TextInput
         accessibilityLabel={strings.airwaySheet.etco2Label}
         value={etco2Text}
-        onChangeText={(text) => setEtco2Text(text.replace(/[^0-9]/g, ''))}
+        onChangeText={(text) => setEtco2Text(text.replace(/[^0-9]/g, ""))}
         keyboardType="number-pad"
         placeholder={strings.airwaySheet.etco2Placeholder}
         placeholderTextColor={colors.muted}
@@ -480,7 +497,10 @@ export function CausesScreen({
       <Text style={styles.causesTitle}>{strings.causesSheet.title}</Text>
       <Text style={styles.causesSubtitle}>{strings.causesSheet.subtitle}</Text>
       {error ? <Text style={styles.errorText}>{error}</Text> : null}
-      <ScrollView style={styles.causesList} contentContainerStyle={styles.causesListContent}>
+      <ScrollView
+        style={styles.causesList}
+        contentContainerStyle={styles.causesListContent}
+      >
         {protocol.reversibleCauses.map((cause) => {
           const checked = checkedCauseIds.includes(cause.id);
           return (
@@ -500,7 +520,9 @@ export function CausesScreen({
                 disabled && styles.disabled,
               ]}
             >
-              <View style={[styles.checkbox, checked && styles.checkboxChecked]}>
+              <View
+                style={[styles.checkbox, checked && styles.checkboxChecked]}
+              >
                 {checked ? <Text style={styles.checkboxMark}>✓</Text> : null}
               </View>
               <Text style={styles.causeLabel}>{cause.label}</Text>
@@ -520,13 +542,13 @@ export function CausesScreen({
 const styles = StyleSheet.create({
   overlay: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(14, 26, 36, 0.82)',
+    backgroundColor: "rgba(14, 26, 36, 0.82)",
     zIndex: 10,
     elevation: 10,
   },
   overlayContent: {
     flex: 1,
-    direction: 'rtl',
+    direction: "rtl",
   },
   summaryCard: {
     backgroundColor: colors.surface,
@@ -538,23 +560,22 @@ const styles = StyleSheet.create({
     opacity: 0.92,
   },
   summaryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     gap: 12,
   },
   summaryLabel: {
     color: colors.muted,
     fontFamily: fontNames.regular,
     fontSize: 16,
-    textAlign: 'right',
   },
   summaryValue: {
     color: colors.text,
     fontFamily: fontNames.regular,
     fontSize: 16,
-    writingDirection: 'ltr',
-    fontVariant: ['tabular-nums'],
+    writingDirection: "ltr",
+    fontVariant: ["tabular-nums"],
   },
   spacer: {
     flex: 1,
@@ -567,37 +588,34 @@ const styles = StyleSheet.create({
     paddingTop: 22,
     paddingBottom: 28,
     gap: 12,
-    direction: 'rtl',
+    direction: "rtl",
   },
   sheetTitle: {
     color: colors.text,
     fontFamily: fontNames.bold,
     fontSize: 28,
-    textAlign: 'right',
   },
   sheetSubtitle: {
     color: colors.muted,
     fontFamily: fontNames.regular,
     fontSize: 16,
     lineHeight: 24,
-    textAlign: 'right',
   },
   sheetHint: {
     color: colors.muted,
     fontFamily: fontNames.regular,
     fontSize: 14,
     lineHeight: 20,
-    textAlign: 'right',
   },
   energyGrid: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: 10,
   },
   energyCell: {
     flex: 1,
   },
   airwayRow: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: 10,
   },
   airwayCell: {
@@ -607,21 +625,19 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontFamily: fontNames.regular,
     fontSize: 16,
-    textAlign: 'right',
   },
   reminderText: {
     color: colors.due,
     fontFamily: fontNames.bold,
     fontSize: 16,
     lineHeight: 24,
-    textAlign: 'right',
   },
   causesScreen: {
     ...StyleSheet.absoluteFill,
     backgroundColor: colors.bg,
     zIndex: 10,
     elevation: 10,
-    direction: 'rtl',
+    direction: "rtl",
     paddingHorizontal: 20,
     paddingTop: 22,
     paddingBottom: 20,
@@ -631,14 +647,12 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontFamily: fontNames.bold,
     fontSize: 28,
-    textAlign: 'right',
   },
   causesSubtitle: {
     color: colors.muted,
     fontFamily: fontNames.regular,
     fontSize: 16,
     lineHeight: 24,
-    textAlign: 'right',
   },
   causesList: {
     flex: 1,
@@ -652,8 +666,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderRadius: 12,
     paddingHorizontal: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 12,
   },
   checkbox: {
@@ -662,8 +676,8 @@ const styles = StyleSheet.create({
     borderRadius: 5,
     borderWidth: 2,
     borderColor: colors.muted,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   checkboxChecked: {
     backgroundColor: colors.success,
@@ -680,7 +694,7 @@ const styles = StyleSheet.create({
     fontFamily: fontNames.regular,
     fontSize: 16,
     flexShrink: 1,
-    writingDirection: 'ltr',
+    writingDirection: "ltr",
   },
   customEnergy: {
     gap: 10,
@@ -695,15 +709,15 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontFamily: fontNames.regular,
     fontSize: 20,
-    textAlign: 'left',
-    writingDirection: 'ltr',
+    textAlign: "left",
+    writingDirection: "ltr",
   },
   button: {
     minHeight: 60,
     borderRadius: radius.button,
     backgroundColor: colors.button,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     paddingHorizontal: 16,
     paddingVertical: 12,
   },
@@ -723,11 +737,11 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontFamily: fontNames.bold,
     fontSize: 18,
-    textAlign: 'center',
+    textAlign: "center",
   },
   ltrText: {
-    writingDirection: 'ltr',
-    fontVariant: ['tabular-nums'],
+    writingDirection: "ltr",
+    fontVariant: ["tabular-nums"],
   },
   pressed: {
     opacity: 0.8,
@@ -740,6 +754,5 @@ const styles = StyleSheet.create({
     fontFamily: fontNames.regular,
     fontSize: 14,
     lineHeight: 20,
-    textAlign: 'right',
   },
 });
