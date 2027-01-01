@@ -7,6 +7,7 @@ export type AppSettings = {
   alertSound: boolean;
   vibration: boolean;
   compressionMode: CompressionMode;
+  disclaimerAccepted: boolean;
 };
 
 export type SettingKey = keyof AppSettings;
@@ -17,6 +18,7 @@ export const SETTING_KEYS: readonly SettingKey[] = [
   'alertSound',
   'vibration',
   'compressionMode',
+  'disclaimerAccepted',
 ];
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -25,6 +27,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   alertSound: true,
   vibration: true,
   compressionMode: 'RATIO_30_2',
+  disclaimerAccepted: false,
 };
 
 export function clampMetronomeRate(rate: number): number {
@@ -78,5 +81,9 @@ export function parseStoredSettings(rows: readonly StoredSettingRow[]): AppSetti
     alertSound: parseBoolean(values.get('alertSound'), DEFAULT_SETTINGS.alertSound),
     vibration: parseBoolean(values.get('vibration'), DEFAULT_SETTINGS.vibration),
     compressionMode,
+    disclaimerAccepted: parseBoolean(
+      values.get('disclaimerAccepted'),
+      DEFAULT_SETTINGS.disclaimerAccepted
+    ),
   };
 }

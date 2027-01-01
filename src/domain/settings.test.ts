@@ -14,6 +14,7 @@ describe('settings', () => {
       alertSound: true,
       vibration: true,
       compressionMode: 'RATIO_30_2',
+      disclaimerAccepted: false,
     });
     expect(DEFAULT_SETTINGS.metronomeRate).toBeGreaterThanOrEqual(
       protocol.compressions.ratePerMinute.min
@@ -45,6 +46,7 @@ describe('settings', () => {
         { key: 'alertSound', value: 'false' },
         { key: 'vibration', value: 'false' },
         { key: 'compressionMode', value: 'CONTINUOUS' },
+        { key: 'disclaimerAccepted', value: 'true' },
       ])
     ).toEqual({
       metronomeRate: 120,
@@ -52,6 +54,7 @@ describe('settings', () => {
       alertSound: false,
       vibration: false,
       compressionMode: 'CONTINUOUS',
+      disclaimerAccepted: true,
     });
 
     expect(

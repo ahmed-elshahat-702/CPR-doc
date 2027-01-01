@@ -21,6 +21,7 @@ type SettingsStore = AppSettings & {
   setAlertSound: (enabled: boolean) => Promise<boolean>;
   setVibration: (enabled: boolean) => Promise<boolean>;
   setCompressionMode: (mode: CompressionMode) => Promise<boolean>;
+  acceptDisclaimer: () => Promise<boolean>;
   clearError: () => void;
 };
 
@@ -73,6 +74,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => {
     setAlertSound: (enabled) => updateSetting('alertSound', enabled),
     setVibration: (enabled) => updateSetting('vibration', enabled),
     setCompressionMode: (mode) => updateSetting('compressionMode', mode),
+    acceptDisclaimer: () => updateSetting('disclaimerAccepted', true),
     clearError: () => set({ error: null }),
   };
 });

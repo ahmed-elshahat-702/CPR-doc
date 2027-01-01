@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -16,6 +16,7 @@ export default function IndexScreen() {
   const status = useSessionStore((state) => state.status);
   const activeSession = useSessionStore((state) => state.activeSession);
   const initialize = useSessionStore((state) => state.initialize);
+  const disclaimerAccepted = useSettingsStore((state) => state.disclaimerAccepted);
 
   if (status === 'idle' || status === 'loading') {
     return <LoadingView />;
@@ -23,6 +24,10 @@ export default function IndexScreen() {
 
   if (status === 'error') {
     return <LoadErrorView onRetry={initialize} />;
+  }
+
+  if (!disclaimerAccepted) {
+    return <Redirect href="/disclaimer" />;
   }
 
   if (activeSession) {

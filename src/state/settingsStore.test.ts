@@ -111,6 +111,21 @@ describe('settingsStore', () => {
     expect(saved.metronomeRate).toBe(120);
   });
 
+  it('saves disclaimer acceptance and reloads it', async () => {
+    await useSettingsStore.getState().load(db);
+    expect(useSettingsStore.getState().disclaimerAccepted).toBe(false);
+
+    expect(await useSettingsStore.getState().acceptDisclaimer()).toBe(true);
+    expect(useSettingsStore.getState().disclaimerAccepted).toBe(true);
+
+    const saved = await loadSettings(db);
+    expect(saved.disclaimerAccepted).toBe(true);
+
+    resetSettingsStore();
+    await useSettingsStore.getState().load(db);
+    expect(useSettingsStore.getState().disclaimerAccepted).toBe(true);
+  });
+
   it('rejects writes before the database is loaded', async () => {
     expect(await useSettingsStore.getState().setAlertSound(false)).toBe(false);
     expect(useSettingsStore.getState().alertSound).toBe(true);

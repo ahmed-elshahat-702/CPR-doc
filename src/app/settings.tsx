@@ -231,6 +231,23 @@ export default function SettingsScreen() {
             <Text style={styles.rowValueLtr}>{compressionModeLabel}</Text>
           </Pressable>
 
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={strings.settings.privacyLink}
+            onPress={() => {
+              triggerTapHaptic();
+              router.push('/privacy');
+            }}
+            style={({ pressed }) => [
+              styles.card,
+              styles.tappableRow,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={styles.rowLabel}>{strings.settings.privacyLink}</Text>
+            <Text style={styles.rowChevron}>‹</Text>
+          </Pressable>
+
           <View style={[styles.card, styles.tappableRow]}>
             <Text style={styles.rowLabel}>{strings.settings.protocol}</Text>
             <Text style={styles.rowValueLtr}>{protocol.version}</Text>
@@ -433,6 +450,12 @@ const styles = StyleSheet.create({
     fontSize: 18,
     writingDirection: 'ltr',
     fontVariant: ['tabular-nums'],
+  },
+  rowChevron: {
+    color: colors.muted,
+    fontFamily: fontNames.regular,
+    fontSize: 24,
+    lineHeight: 28,
   },
   rateControls: {
     flexDirection: 'row',

@@ -33,7 +33,7 @@ Exit: every PRD feature passes.
 Exit: release gates in TESTING.md.
 
 ## Phase 5 — Release
-- [ ] T5.1 Privacy policy, disclaimer, store listing
+- [x] T5.1 Privacy policy, disclaimer, store listing (copy, icons, screenshots, feature graphic, EAS config in `store/` and `scripts/generate-store-assets.mjs`)
 - [ ] T5.2 Hospital approval, closed beta
 
 ## Later (not now)
